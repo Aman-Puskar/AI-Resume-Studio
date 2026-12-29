@@ -1,4 +1,4 @@
-# Resume Studio
+# AI Resume Studio
 
 A full-stack, role-based **Resume Intelligence Platform** powered by Generative AI. Upload resumes, search candidates conversationally using a hybrid RAG (FAISS + BM25 + Pinecone) + Text-to-SQL router, match resumes against Job Descriptions, and manage workspace access with instant token revocation.
 
