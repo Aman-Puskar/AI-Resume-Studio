@@ -123,9 +123,9 @@ You will also need API credentials for the AI models and vector database integra
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Aman-Puskar/<your-repo-name>.git
+git clone https://github.com/Aman-Puskar/<AI-Resume-Studio.git
 
-cd <your-repo-name>
+cd <AI-Resume-Studio>
 ```
 
 ### 2. Backend Setup
