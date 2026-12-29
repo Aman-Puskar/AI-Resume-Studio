@@ -1,0 +1,178 @@
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1c2540;
+}
+
+@property --app-background {
+  syntax: '<image>';
+  inherits: true;
+  initial-value: linear-gradient(135deg, #f7f9ff 0%, #eaf0ff 45%, #fff4ea 100%);
+}
+
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #5d6785;
+}
+
+@property --navy {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1b3f9b;
+}
+
+@property --navy-deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #112a6b;
+}
+
+@property --orange {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f57f21;
+}
+
+@property --orange-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff1e4;
+}
+
+@property --navy-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e8eefb;
+}
+
+@property --line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #dfe5f3;
+}
+
+:root {
+  font-family: Poppins, 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: var(--app-background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+
+  color-scheme: light;
+
+  --ink: #1c2540;
+  --app-background: linear-gradient(135deg, #f7f9ff 0%, #eaf0ff 45%, #fff4ea 100%);
+  --muted: #5d6785;
+  --navy: #1b3f9b;
+  --navy-deep: #112a6b;
+  --orange: #f57f21;
+  --orange-soft: #fff1e4;
+  --navy-soft: #e8eefb;
+  --line: #dfe5f3;
+  --paper: #ffffff;
+  --shadow-soft: 0 10px 30px rgba(27, 63, 155, 0.10);
+  --radius: 16px;
+  transition:
+    --ink 260ms ease,
+    --app-background 320ms ease,
+    --muted 260ms ease,
+    --navy 260ms ease,
+    --navy-deep 260ms ease,
+    --orange 260ms ease,
+    --orange-soft 260ms ease,
+    --navy-soft 260ms ease,
+    --line 260ms ease;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #edf2ff;
+  --app-background: linear-gradient(135deg, #111827 0%, #171f30 48%, #24232b 100%);
+  --muted: #a6b1c8;
+  --navy: #9ab2ff;
+  --navy-deep: #d0dcff;
+  --orange: #ff9a4f;
+  --orange-soft: #3c2a20;
+  --navy-soft: #26334e;
+  --line: #364258;
+  --paper: #192233;
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--app-background);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+  transition: background-color 0.25s ease;
+}
+
+.is-scrolling {
+  scrollbar-color: #c3cddc transparent;
+}
+
+.is-scrolling::-webkit-scrollbar-thumb {
+  background: #c3cddc;
+  background-clip: padding-box;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(245, 127, 33, 0.45);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #ffffff;
+  background: var(--navy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

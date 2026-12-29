@@ -1,0 +1,28 @@
+# LangChain Core
+langchain
+langchain-core
+uvicorn
+
+
+# Google Gemini
+langchain-google-genai  
+
+
+# Environment Variables
+python-dotenv
+langchain-community 
+tiktoken
+pinecone
+langchain-pinecone
+groq
+langchain-groq
+duckduckgo-search
+requests
+fastapi
+pinecone-text
+
+PyJWT
+pwdlib[argon2]
+pydantic-settings
+datetime
+redis
