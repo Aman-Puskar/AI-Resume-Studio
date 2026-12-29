@@ -34,7 +34,7 @@ A full-stack, role-based **Resume Intelligence Platform** powered by Generative 
 - **Live Analytics Dashboard:** Tracks total resumes, today's AI searches (Resume Search vs. JD Match), and an upload-vs-search activity graph.
 
 ### 🔐 Security & Access Control
-- **API-Level RBAC:** Admin, Manager, and User permissions enforced on every endpoint.
+- **API-Level RBAC:** Admin and User permissions enforced on every endpoint.
 - **Redis Token Versioning:** Stateless JWT auth backed by Redis version checks.
 - **Instant Revocation:** Password changes, role updates, or user deletion immediately invalidate active tokens with specific frontend reason modals (e.g., *"Your role was updated"*, *"Your account was removed"*).
 - **Secure File Streaming:** RBAC-protected PDF download endpoint.
