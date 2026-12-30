@@ -616,7 +616,11 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                                 aria-label={`${item.dateKey}: ${item.count} resumes uploaded${item.names.length ? `. Resumes: ${item.names.join(', ')}` : ''}`}
                                 aria-describedby={tooltipId}
                               />
-                              <span className="dashboard-chart-tooltip" id={tooltipId} role="tooltip">
+                              <span
+                                className={`dashboard-chart-tooltip${barHeight >= 50 ? ' is-below-bar' : ''}`}
+                                id={tooltipId}
+                                role="tooltip"
+                              >
                                 <span className="dashboard-chart-tooltip-heading">
                                   <strong>{item.dateKey}</strong>
                                   <strong>{item.count} {item.count === 1 ? 'resume' : 'resumes'}</strong>

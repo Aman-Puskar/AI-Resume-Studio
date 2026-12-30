@@ -2416,15 +2416,22 @@ button:disabled {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: flex-end;
   height: 100%;
+  pointer-events: none;
+}
+
+.dashboard-chart-bars:has(.dashboard-chart-bar-item:hover) {
+  z-index: 4;
 }
 
 .dashboard-chart-bar-item {
   position: relative;
+  --tooltip-top: max(4px, calc(100% - var(--bar-height) - 4px));
   display: flex;
   align-items: flex-end;
   justify-content: center;
   min-width: 0;
   height: 100%;
+  pointer-events: none;
 }
 
 .dashboard-chart-bar {
@@ -2435,6 +2442,7 @@ button:disabled {
   border-radius: 5px 5px 0 0;
   background: #73a9ec;
   cursor: pointer;
+  pointer-events: auto;
   transform-origin: bottom;
   animation: dashboard-chart-bar-grow 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--bar-delay, 0ms);
@@ -2470,6 +2478,7 @@ button:disabled {
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  transition: opacity 0.16s ease, filter 0.16s ease;
 }
 
 .dashboard-search-line {
@@ -2497,6 +2506,16 @@ button:disabled {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.dashboard-chart-plot:has(.dashboard-chart-bar-item:hover) .dashboard-search-lines {
+  opacity: 0.18;
+  filter: blur(1px);
+}
+
+.dashboard-chart-plot:has(.dashboard-chart-bar-item:hover) .dashboard-search-points {
+  opacity: 0.18;
 }
 
 .dashboard-search-point-column {
@@ -2597,10 +2616,11 @@ button:disabled {
 .dashboard-chart-tooltip {
   position: absolute;
   z-index: 3;
-  bottom: calc(var(--bar-height) + 8px);
+  bottom: calc(var(--bar-height) + 4px);
   left: 50%;
   width: max-content;
   max-width: min(240px, 70vw);
+  max-height: calc(100% - var(--bar-height) - 8px);
   padding: 6px 8px;
   border: 1px solid var(--line, #dfe5f3);
   border-radius: 8px;
@@ -2609,13 +2629,20 @@ button:disabled {
   font-size: 0.56rem;
   line-height: 1.35;
   text-align: left;
+  overflow-y: auto;
   overflow-wrap: anywhere;
   box-shadow: 0 8px 24px rgba(17, 42, 107, 0.16);
   transform: translateX(-50%);
-  pointer-events: none;
+  pointer-events: auto;
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.dashboard-chart-tooltip.is-below-bar {
+  top: var(--tooltip-top);
+  bottom: auto;
+  max-height: calc(100% - var(--tooltip-top) - 4px);
 }
 
 .dashboard-chart-tooltip-heading {
@@ -2628,11 +2655,15 @@ button:disabled {
 .dashboard-chart-tooltip-names {
   display: grid;
   gap: 4px;
+  max-height: 150px;
   margin-top: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .dashboard-chart-bar:hover + .dashboard-chart-tooltip,
-.dashboard-chart-bar:focus-visible + .dashboard-chart-tooltip {
+.dashboard-chart-bar:focus-visible + .dashboard-chart-tooltip,
+.dashboard-chart-tooltip:hover {
   visibility: visible;
   opacity: 1;
   transition-delay: 2s, 2s;
