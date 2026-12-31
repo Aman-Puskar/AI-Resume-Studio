@@ -155,6 +155,102 @@ export function getUploadedResumes() {
   return sharedRequest
 }
 
+export async function saveResumeSelection({ candidate_name, job_title, resume_name, source_hash }) {
+  const values = { candidate_name, job_title, resume_name, source_hash }
+  if (Object.values(values).some((value) => typeof value !== 'string' || !value.trim())) {
+    throw new Error('Candidate name, job title, resume name, and source hash are required.')
+  }
+
+  const headers = getAuthenticatedHeaders({ 'Content-Type': 'application/json' })
+  if (!headers.Authorization) throw new Error('You must be signed in to select a resume.')
+
+  const savePath = import.meta.env.DEV ? '/api/user/save_resume' : '/user/save_resume'
+  const response = await apiFetch(`${API_BASE_URL}${savePath}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(values),
+  })
+  const responseText = await response.text()
+  if (!response.ok) {
+    let message = responseText.trim() || `Could not save this resume (${response.status}).`
+    try {
+      const payload = JSON.parse(responseText)
+      const detail = payload && typeof payload === 'object'
+        ? payload.detail ?? payload.message ?? payload.error
+        : payload
+      if (typeof detail === 'string' && detail.trim()) message = detail.trim()
+      if (Array.isArray(detail)) {
+        const messages = detail
+          .map((item) => item && typeof item === 'object' ? item.msg : '')
+          .filter((item) => typeof item === 'string' && item.trim())
+        if (messages.length) message = messages.join(' ')
+      }
+    } catch {
+      // The response body may be plain text.
+    }
+    throw new Error(message)
+  }
+}
+
+export async function getSavedResumeSelections() {
+  const path = '/user/list_selected_resume'
+  const requestPath = import.meta.env.DEV ? `/api${path}` : path
+  const response = await apiFetch(`${API_BASE_URL}${requestPath}`, { method: 'GET' })
+  if (!response.ok) {
+    const responseText = await response.text()
+    let message = responseText.trim() || `Could not load saved resumes (${response.status}).`
+    try {
+      const payload = JSON.parse(responseText)
+      const detail = payload && typeof payload === 'object'
+        ? payload.detail ?? payload.message ?? payload.error
+        : payload
+      if (typeof detail === 'string' && detail.trim()) message = detail.trim()
+    } catch {
+      // The response body may be plain text.
+    }
+    throw new Error(message)
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The saved resumes service returned an invalid response.')
+  }
+  if (!Array.isArray(payload) || payload.some(
+    (resume) => !resume || typeof resume !== 'object' || Array.isArray(resume),
+  )) {
+    throw new Error('The saved resumes service returned an invalid list.')
+  }
+
+  return payload
+}
+
+export async function deleteSavedResumeSelection(sourceHash) {
+  const normalizedSourceHash = typeof sourceHash === 'string' ? sourceHash.trim() : ''
+  if (!normalizedSourceHash) {
+    throw new Error('A source hash is required to remove a saved resume.')
+  }
+
+  const path = `/user/delete_selected_resume/${encodeURIComponent(normalizedSourceHash)}`
+  const requestPath = import.meta.env.DEV ? `/api${path}` : path
+  const response = await apiFetch(`${API_BASE_URL}${requestPath}`, { method: 'DELETE' })
+  if (!response.ok) {
+    const responseText = await response.text()
+    let message = responseText.trim() || `Could not remove this saved resume (${response.status}).`
+    try {
+      const payload = JSON.parse(responseText)
+      const detail = payload && typeof payload === 'object'
+        ? payload.detail ?? payload.message ?? payload.error
+        : payload
+      if (typeof detail === 'string' && detail.trim()) message = detail.trim()
+    } catch {
+      // The response body may be plain text.
+    }
+    throw new Error(message)
+  }
+}
+
 export async function getResumeDateCounts() {
   const path = import.meta.env.DEV ? '/api/uploaded/date_count' : '/uploaded/date_count'
   const response = await apiFetch(`${API_BASE_URL}${path}`, { method: 'GET' })

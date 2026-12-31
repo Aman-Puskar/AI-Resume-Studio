@@ -1,4 +1,4 @@
-from user.schemas import UserSchema, LoginUserSchema, UserUpdateSchema
+from user.schemas import UserSchema, LoginUserSchema, UserUpdateSchema, ResumeSelectSchema, UserAuthentication
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, Request, Response
 from pwdlib import PasswordHash
@@ -9,7 +9,7 @@ from rag.retriever import load_retrievers
 from rag.audio_schema import TextRequest
 import pickle
 from langchain_ollama import OllamaEmbeddings
-from sql_operations.user_models import UserModel
+from sql_operations.user_models import UserModel, ResumeSelectionModel
 from jwt import InvalidTokenError
 from datetime import datetime, timedelta
 from user.settings import settings
@@ -499,3 +499,95 @@ def get_resume_date_count(db: Session):
         for date, count, names in results
     ]
 }
+
+
+
+
+
+def save_selected_resumes(body: ResumeSelectSchema, db: Session, user: UserAuthentication):
+    user_id = user["_id"]  
+    existing = db.query(ResumeSelectionModel).filter(
+        ResumeSelectionModel.user_id == user_id,
+        ResumeSelectionModel.source_hash == body.source_hash
+        ).first()
+    if existing:
+        return {
+            "status": "exists",
+            "message": "Resume already selected",
+            "selection_id": existing.id
+        }
+    resume_selected = ResumeSelectionModel(
+        user_id=user_id,
+        candidate_name=body.candidate_name,
+        job_title=body.job_title,
+        resume_name=body.resume_name,
+        source_hash=body.source_hash
+    )
+
+    try:
+        db.add(resume_selected)
+        db.commit()
+        db.refresh(resume_selected)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to save selection: {str(e)}"
+        )
+
+    return {
+        "status": "success",
+        "message": "Resume added to Interview Kit",
+        # "data": resume_selected
+    }
+
+
+def get_selected_resumes(db: Session, user: UserAuthentication):
+    user_id = user["_id"]
+    rows = (
+        db.query(ResumeSelectionModel)
+        .filter(ResumeSelectionModel.user_id == user_id)
+        .order_by(ResumeSelectionModel.created_at.desc())
+        .all()
+    )
+
+    # If no records exist, return an empty list
+    if not rows:
+        return []
+
+    return [
+        {
+            # "id": r.id,
+            # "user_id": r.user_id,
+            "candidate_name": r.candidate_name,
+            "job_title": r.job_title,
+            "resume_name": r.resume_name,
+            "source_hash": r.source_hash,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
+def delete_selected_resume(source_hash: str, db: Session, user):
+    user_id = user["_id"]   # if is_authenticated returns dict
+    # or: user_id = user.id  # if you switched to UserAuthentication
+
+    deleted = db.query(ResumeSelectionModel).filter(
+        ResumeSelectionModel.user_id == user_id,
+        ResumeSelectionModel.source_hash == source_hash
+    ).delete()
+
+    db.commit()
+
+    if deleted == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Selected resume not found for this user"
+        )
+
+    return {
+        "status": "success",
+        "message": "Resume removed from Interview Kit",
+        "source_hash": source_hash
+    }

@@ -228,6 +228,7 @@ function MatchRow({
   onSelect,
   selectedResumes = [],
   onSelectResume,
+  onDeselectResume,
   onAnimationComplete,
 }) {
   const sourceHash = match.source_hash
@@ -299,16 +300,22 @@ function MatchRow({
           className={`description-match-select${isSelected ? ' is-selected' : ''}`}
           type="button"
           aria-pressed={isSelected}
-          aria-label={`Select ${formatCell(match.source)}`}
-          disabled={!hasSourceHash}
-          onClick={() => onSelectResume({
-            resumeName: formatCell(match.source),
-            attachmentType: 'sourceHash',
-            attachmentId: sourceHash,
-          })}
-          title="Select resume"
+          aria-label={`${isSelected ? 'Remove selected' : 'Select'} ${formatCell(match.source)}`}
+          disabled={!hasSourceHash || (isSelected ? !onDeselectResume : !onSelectResume)}
+          onClick={() => {
+            const selection = {
+              resumeName: formatCell(match.source),
+              attachmentType: 'sourceHash',
+              attachmentId: sourceHash,
+            }
+            if (isSelected) onDeselectResume?.(selection)
+            else onSelectResume?.(selection)
+          }}
+          title={isSelected
+            ? 'Remove selected resume'
+            : 'Select resume'}
         >
-          <Icon name={isSelected ? 'check' : 'plus'} size={18} weight="bold" />
+          <Icon name={isSelected ? 'close' : 'plus'} size={18} weight="bold" />
         </button>
       </div>
       <MatchDetails details={match.details} />
@@ -322,6 +329,7 @@ function MatchRows({
   onSelect,
   selectedResumes = [],
   onSelectResume,
+  onDeselectResume,
 }) {
   const [visibleCount, setVisibleCount] = useState(1)
 
@@ -341,6 +349,7 @@ function MatchRows({
           onSelect={onSelect}
           selectedResumes={selectedResumes}
           onSelectResume={onSelectResume}
+          onDeselectResume={onDeselectResume}
           onAnimationComplete={() => revealNext(index)}
         />
       ))}
@@ -411,7 +420,7 @@ function MatchRowsSkeleton({ message }) {
   )
 }
 
-function JobDescriptionPage({ selectedResumes = [], onSelectResume }) {
+function JobDescriptionPage({ selectedResumes = [], onSelectResume, onDeselectResume }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -587,6 +596,7 @@ function JobDescriptionPage({ selectedResumes = [], onSelectResume }) {
                                 selectedResumes={selectedResumes}
                                 onSelect={handleMatchSelect}
                                 onSelectResume={onSelectResume}
+                                onDeselectResume={onDeselectResume}
                               />
                             )
                         )}

@@ -1,15 +1,8 @@
-import { useEffect, useState } from 'react'
-import { downloadDescriptionResume, downloadResume, getUploadedResumes } from '../services/resumeApi'
+import { useState } from 'react'
+import { downloadDescriptionResume, downloadResume } from '../services/resumeApi'
 import Icon from './Icon'
 import PdfFileIcon from './PdfFileIcon'
 import { getResumeSelectionKey } from '../resumeSelection'
-
-function getResumeField(resume, normalizedFieldName) {
-  const fieldKey = Object.keys(resume).find(
-    (key) => key.replace(/[^a-z0-9]/gi, '').toLowerCase() === normalizedFieldName,
-  )
-  return fieldKey ? resume[fieldKey] : null
-}
 
 function getCandidateInitials(name) {
   const initials = name
@@ -22,50 +15,24 @@ function getCandidateInitials(name) {
   return initials || 'R'
 }
 
-function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
+const INTERVIEW_KIT_TABS = [
+  { id: 'questions', label: 'Questions' },
+  { id: 'resume-summary', label: 'Resume summary' },
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'jd-fit', label: 'JD fit' },
+]
+
+function InterviewKitPage({
+  selectedResumes = [],
+  isLoading = false,
+  loadError = '',
+  onDeselectResume,
+}) {
   const [downloadingResumeKey, setDownloadingResumeKey] = useState('')
+  const [removingResumeKey, setRemovingResumeKey] = useState('')
   const [downloadError, setDownloadError] = useState('')
-  const [resumeDetailsByKey, setResumeDetailsByKey] = useState(null)
-  const [metadataError, setMetadataError] = useState('')
   const [activeResumeKey, setActiveResumeKey] = useState('')
-
-  useEffect(() => {
-    let isActive = true
-
-    getUploadedResumes()
-      .then((records) => {
-        if (!isActive) return
-
-        const resumeDetails = {}
-        records.forEach((record) => {
-          const sourceHash = getResumeField(record, 'sourcehash')
-          const candidateName = getResumeField(record, 'candidatename')
-          const jobTitle = getResumeField(record, 'jobtitle')
-          const resumeKey = getResumeSelectionKey({
-            attachmentType: 'sourceHash',
-            attachmentId: sourceHash,
-          })
-          if (resumeKey) {
-            resumeDetails[resumeKey] = {
-              candidateName: typeof candidateName === 'string' ? candidateName.trim() : '',
-              jobTitle: typeof jobTitle === 'string' ? jobTitle.trim() : '',
-            }
-          }
-        })
-        setResumeDetailsByKey(resumeDetails)
-      })
-      .catch((error) => {
-        if (isActive) {
-          setMetadataError(
-            error instanceof Error ? error.message : 'Could not load resume details.',
-          )
-        }
-      })
-
-    return () => {
-      isActive = false
-    }
-  }, [])
+  const [activeDetailTab, setActiveDetailTab] = useState('questions')
 
   async function handleDownloadResume(resume, resumeKey) {
     if (downloadingResumeKey) return
@@ -87,13 +54,24 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
     }
   }
 
+  async function handleRemoveResume(resume, resumeKey) {
+    if (!onDeselectResume || removingResumeKey) return
+    setRemovingResumeKey(resumeKey)
+    try {
+      await onDeselectResume(resume)
+    } finally {
+      setRemovingResumeKey('')
+    }
+  }
+
   const activeResume = selectedResumes.find(
     (resume) => getResumeSelectionKey(resume) === activeResumeKey,
   ) ?? selectedResumes[0] ?? null
-  const activeResumeDetails = activeResume
-    ? resumeDetailsByKey?.[getResumeSelectionKey(activeResume)]
-    : null
   const activeResumeSelectionKey = activeResume ? getResumeSelectionKey(activeResume) : ''
+  const activeCandidateName = activeResume
+    ? activeResume.candidateName || activeResume.resumeName
+    : ''
+  const activeTab = INTERVIEW_KIT_TABS.find((tab) => tab.id === activeDetailTab)
 
   return (
     <section className="subpage interview-kit-page">
@@ -111,13 +89,13 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
       <div className="interview-kit-workspace">
         <aside className="interview-kit-candidates-panel" aria-labelledby="interview-kit-candidates-heading">
           <h2 id="interview-kit-candidates-heading">Candidates ({selectedResumes.length})</h2>
+          {isLoading && <p className="interview-kit-empty-state" role="status">Loading saved resumes...</p>}
           {selectedResumes.length > 0 ? (
             <div className="interview-kit-candidate-list" role="list" aria-label="Selected candidates">
               {selectedResumes.map((resume, index) => {
                 const resumeKey = `${resume.attachmentType}:${resume.attachmentId}`
                 const selectionKey = getResumeSelectionKey(resume)
-                const details = resumeDetailsByKey?.[selectionKey]
-                const candidateName = details?.candidateName || resume.resumeName
+                const candidateName = resume.candidateName || resume.resumeName
                 const isActive = selectionKey === activeResumeSelectionKey
                 const isDownloading = downloadingResumeKey === resumeKey
 
@@ -143,9 +121,9 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
                         </span>
                         <span
                           className="interview-kit-candidate-subtitle"
-                          title={details?.jobTitle || 'Job title unavailable'}
+                          title={resume.jobTitle || 'Job title unavailable'}
                         >
-                          {details?.jobTitle || 'Job title unavailable'}
+                          {resume.jobTitle || 'Job title unavailable'}
                         </span>
                         <span className="interview-kit-candidate-resume-file">
                           <PdfFileIcon size={10} className="pdf-file-icon--tiny" />
@@ -168,11 +146,15 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
                       <button
                         className="interview-kit-selected-action interview-kit-remove-action"
                         type="button"
-                        onClick={() => onRemoveResume(resume)}
+                        onClick={() => handleRemoveResume(resume, resumeKey)}
+                        disabled={!onDeselectResume || Boolean(removingResumeKey)}
+                        aria-busy={removingResumeKey === resumeKey}
                         aria-label={`Remove ${resume.resumeName} from selected candidates`}
                         title="Remove selected resume"
                       >
-                        <Icon name="close" size={14} />
+                        {removingResumeKey === resumeKey
+                          ? <span className="spinner" />
+                          : <Icon name="close" size={14} />}
                       </button>
                     </span>
                   </div>
@@ -180,52 +162,66 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
               })}
             </div>
           ) : (
-            <p className="interview-kit-empty-state">No records</p>
+            !isLoading && <p className="interview-kit-empty-state">No saved resumes yet</p>
           )}
-          {metadataError && <p className="interview-kit-download-error" role="alert">{metadataError}</p>}
           {downloadError && <p className="interview-kit-download-error" role="alert">{downloadError}</p>}
+          {loadError && <p className="interview-kit-download-error" role="alert">{loadError}</p>}
         </aside>
 
         <section className="interview-kit-detail-panel" aria-label="Candidate interview kit">
           {activeResume ? (
             <>
-              <header className="interview-kit-detail-header">
-                <div>
-                  <h2>{activeResumeDetails?.candidateName || activeResume.resumeName}</h2>
-                  <p>
-                    {activeResumeDetails?.jobTitle || 'Job title unavailable'}
-                    <span aria-hidden="true"> · </span>
-                    {activeResume.resumeName}
-                  </p>
-                </div>
-              </header>
-              <div className="interview-kit-tabs" role="tablist" aria-label="Interview kit sections">
-                <button className="is-active" type="button" role="tab" aria-selected="true" disabled>
-                  Questions
-                </button>
-                <button type="button" role="tab" aria-selected="false" disabled>Resume summary</button>
-                <button type="button" role="tab" aria-selected="false" disabled>Scorecard</button>
-                <button type="button" role="tab" aria-selected="false" disabled>JD fit</button>
+              <h2 className="interview-kit-detail-title">{activeCandidateName}</h2>
+              <div className="interview-kit-detail-tabs" role="tablist" aria-label="Interview kit sections">
+                {INTERVIEW_KIT_TABS.map((tab) => (
+                  <button
+                    className={`interview-kit-detail-tab${activeDetailTab === tab.id ? ' is-active' : ''}`}
+                    type="button"
+                    role="tab"
+                    id={`interview-kit-tab-${tab.id}`}
+                    aria-selected={activeDetailTab === tab.id}
+                    aria-controls="interview-kit-tab-panel"
+                    key={tab.id}
+                    onClick={() => setActiveDetailTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-              <div className="interview-kit-question-list">
-                <article className="interview-kit-question-card">
-                  <span>Technical</span>
-                  <p>Walk me through a project you owned end to end.</p>
-                </article>
-                <article className="interview-kit-question-card">
-                  <span>Problem solving</span>
-                  <p>Describe a hard bug or blocker and how you cleared it.</p>
-                </article>
-                <article className="interview-kit-question-card">
-                  <span>Teamwork</span>
-                  <p>Tell me about a disagreement and how it was resolved.</p>
-                </article>
-                <article className="interview-kit-question-card">
-                  <span>Motivation</span>
-                  <p>Why this role, and why now?</p>
-                </article>
+              <div
+                className="interview-kit-tab-panel"
+                id="interview-kit-tab-panel"
+                role="tabpanel"
+                aria-labelledby={`interview-kit-tab-${activeDetailTab}`}
+              >
+                {activeDetailTab === 'resume-summary' ? (
+                  <div className="interview-kit-summary-grid">
+                    <div className="interview-kit-summary-item">
+                      <span>Candidate</span>
+                      <strong>{activeCandidateName}</strong>
+                    </div>
+                    <div className="interview-kit-summary-item">
+                      <span>Job title</span>
+                      <strong>{activeResume.jobTitle || 'Job title unavailable'}</strong>
+                    </div>
+                    <div className="interview-kit-summary-item">
+                      <span>Resume file</span>
+                      <strong className="interview-kit-summary-filename">
+                        <PdfFileIcon size={18} />
+                        <span title={activeResume.resumeName}>{activeResume.resumeName}</span>
+                      </strong>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="interview-kit-tab-empty">
+                    <Icon name="chat" size={22} />
+                    <p>
+                      {activeTab.label} will appear here once the interview kit data is available.
+                    </p>
+                  </div>
+                )}
               </div>
-              <div className="interview-kit-question-actions">
+              <div className="interview-kit-detail-actions">
                 <button className="interview-kit-outline-button" type="button" disabled>Regenerate</button>
                 <button className="interview-kit-outline-button" type="button" disabled>Add my own</button>
                 <button className="interview-kit-primary-button" type="button" disabled>
@@ -235,7 +231,9 @@ function InterviewKitPage({ selectedResumes = [], onRemoveResume }) {
             </>
           ) : (
             <div className="interview-kit-detail-empty">
-              Select a resume from Resume Search, JD Match, or Uploaded Resumes to get started.
+              {isLoading
+                ? 'Loading saved candidates...'
+                : 'Saved candidates will appear here once a resume is selected.'}
             </div>
           )}
         </section>

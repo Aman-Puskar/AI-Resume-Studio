@@ -16,14 +16,14 @@ class UserModel(Base):
 
 
     resume_selections = relationship(
-        "ResumeSelection",
+        "ResumeSelectionModel",
         back_populates="user",
         cascade="all, delete-orphan"
     )
 
 
 
-class ResumeSelection(Base):
+class ResumeSelectionModel(Base):
     __tablename__ = "resume_selections"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -36,7 +36,7 @@ class ResumeSelection(Base):
     candidate_name = Column(String(200), nullable=True)
     job_title = Column(String(200), nullable=True)
     resume_name = Column(String(300), nullable=False)
-    source_hash = Column(String(64), nullable=False, index=True)
+    source_hash = Column(String(150), nullable=False, index=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
     # Link back to user

@@ -72,6 +72,7 @@ function UploadedResumesPage({
   canDelete = false,
   selectedResumes = [],
   onSelectResume,
+  onDeselectResume,
   onRemoveResume,
 }) {
   const [resumes, setResumes] = useState([])
@@ -358,16 +359,22 @@ function UploadedResumesPage({
                             className={`resume-select-icon-button${isSelected ? ' is-selected' : ''}`}
                             type="button"
                             aria-pressed={isSelected}
-                            onClick={() => onSelectResume({
-                              resumeName: getResumeName(resume),
-                              attachmentType: 'sourceHash',
-                              attachmentId: sourceHash,
-                            })}
-                            disabled={sourceHash === null}
-                            aria-label={`Select ${getResumeName(resume)}`}
-                            title="Select resume"
+                            onClick={() => {
+                              const selection = {
+                                resumeName: getResumeName(resume),
+                                attachmentType: 'sourceHash',
+                                attachmentId: sourceHash,
+                              }
+                              if (isSelected) onDeselectResume?.(selection)
+                              else onSelectResume?.(selection)
+                            }}
+                            disabled={sourceHash === null || (isSelected ? !onDeselectResume : !onSelectResume)}
+                            aria-label={`${isSelected ? 'Remove selected' : 'Select'} ${getResumeName(resume)}`}
+                            title={isSelected
+                              ? 'Remove selected resume'
+                              : 'Select resume'}
                           >
-                            <Icon name={isSelected ? 'check' : 'plus'} size={18} />
+                            <Icon name={isSelected ? 'close' : 'plus'} size={18} />
                           </button>
                           {canDelete && (
                             <button

@@ -6,7 +6,7 @@ import ChatConversation from './ChatConversation'
 import Icon from './Icon'
 import { useVoiceInput } from './useVoiceInput'
 
-function ChatPage({ user, selectedResumes = [], onSelectResume }) {
+function ChatPage({ user, selectedResumes = [], onSelectResume, onDeselectResume }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -181,6 +181,7 @@ function ChatPage({ user, selectedResumes = [], onSelectResume }) {
               selectedResumes={selectedResumes}
               userName={userName}
               onSelectResume={onSelectResume}
+              onDeselectResume={onDeselectResume}
             />
           </div>
         </div>

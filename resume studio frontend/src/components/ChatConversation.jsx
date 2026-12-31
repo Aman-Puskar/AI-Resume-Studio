@@ -262,7 +262,13 @@ function ResponseTime({ message }) {
   )
 }
 
-function ResumeSources({ sources, messageId, selectedResumes = [], onSelectResume }) {
+function ResumeSources({
+  sources,
+  messageId,
+  selectedResumes = [],
+  onSelectResume,
+  onDeselectResume,
+}) {
   const detailsId = `resume-source-details-${messageId}`
   const [downloadingHash, setDownloadingHash] = useState('')
   const [downloadError, setDownloadError] = useState('')
@@ -342,17 +348,23 @@ function ResumeSources({ sources, messageId, selectedResumes = [], onSelectResum
                       <button
                         className={`chat-resume-source-action chat-resume-source-select${isSelected ? ' is-selected' : ''}`}
                         type="button"
-                        disabled={!sourceHash}
+                        disabled={!sourceHash || (isSelected ? !onDeselectResume : !onSelectResume)}
                         aria-pressed={isSelected}
-                        onClick={() => onSelectResume({
-                          resumeName: resumeFileName,
-                          attachmentType: 'sourceHash',
-                          attachmentId: sourceHash,
-                        })}
-                        title="Select resume"
-                        aria-label={`Select ${resumeFileName}`}
+                        onClick={() => {
+                          const selection = {
+                            resumeName: resumeFileName,
+                            attachmentType: 'sourceHash',
+                            attachmentId: sourceHash,
+                          }
+                          if (isSelected) onDeselectResume?.(selection)
+                          else onSelectResume?.(selection)
+                        }}
+                        title={isSelected
+                          ? 'Remove selected resume'
+                          : 'Select resume'}
+                        aria-label={`${isSelected ? 'Remove selected' : 'Select'} ${resumeFileName}`}
                       >
-                        <Icon name={isSelected ? 'check' : 'plus'} size={17} />
+                        <Icon name={isSelected ? 'close' : 'plus'} size={17} />
                       </button>
                     </span>
                   </div>
@@ -373,6 +385,7 @@ function ConversationMessage({
   onSuggestedQuestion,
   selectedResumes = [],
   onSelectResume,
+  onDeselectResume,
 }) {
   const [completedAnswerVersion, setCompletedAnswerVersion] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -566,6 +579,7 @@ function ConversationMessage({
                   messageId={message.id}
                   selectedResumes={selectedResumes}
                   onSelectResume={onSelectResume}
+                  onDeselectResume={onDeselectResume}
                 />
               </div>
             )}
@@ -626,6 +640,7 @@ function ChatConversation({
   isSending,
   onSuggestedQuestion,
   onSelectResume,
+  onDeselectResume,
   selectedResumes = [],
   userName,
 }) {
@@ -661,6 +676,7 @@ function ChatConversation({
       onSuggestedQuestion={onSuggestedQuestion}
       selectedResumes={selectedResumes}
       onSelectResume={onSelectResume}
+      onDeselectResume={onDeselectResume}
     />
   ))
 }

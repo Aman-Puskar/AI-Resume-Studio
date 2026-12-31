@@ -40,3 +40,17 @@ class UserAuthentication(BaseModel):
     id : int
     name: str
     role: str
+
+
+class ResumeSelectSchema(BaseModel):
+    # user_id: int
+    candidate_name: str
+    job_title: str
+    resume_name: str
+    source_hash: str
+
+class ResumeSelectResponseSchema(BaseModel):
+    candidate_name: str
+    job_title: str
+    resume_name: str
+    souce_hash: str

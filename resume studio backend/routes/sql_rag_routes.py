@@ -13,7 +13,7 @@ from sql_operations.connections import SessionLocal
 from ingest_all import final_chain
 from fastapi.middleware.cors import CORSMiddleware
 from router_main import answer_question
-from user.schemas import UserSchema, UserResponseSchema,LoginUserSchema, UserUpdateSchema, UserAuthentication
+from user.schemas import UserSchema, UserResponseSchema,LoginUserSchema, UserUpdateSchema, UserAuthentication, ResumeSelectSchema, ResumeSelectResponseSchema
 from user import controllers
 from rag.audio_schema import TextRequest
 from user.require_role import require_role
@@ -188,3 +188,15 @@ def download_description_resume(source_hash: str, db: Session=Depends(get_db), u
 @sql_rag_route.get('/uploaded/date_count')
 def get_uploaded_resume_count(db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
     return controllers.get_resume_date_count(db=db)
+
+@user_routes.post('/save_resume')
+def save_select_resumes(body: ResumeSelectSchema,db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
+    return controllers.save_selected_resumes(body=body,db=db, user=user)
+
+@user_routes.get('/list_selected_resume')
+def get_selected_resumes(db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
+    return controllers.get_selected_resumes(db=db, user= user)
+
+@user_routes.delete('/delete_selected_resume/{source_hash}')
+def delete_selected_resume(source_hash: str, db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
+    return controllers.delete_selected_resume(source_hash=source_hash, db=db, user=user)
