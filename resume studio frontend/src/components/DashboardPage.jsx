@@ -3,6 +3,7 @@ import { getMembers } from '../services/authApi'
 import { getResumeDateCounts, getUploadedResumes } from '../services/resumeApi'
 import { getSearchAnalytics, SEARCH_ANALYTICS_UPDATED_EVENT } from '../services/searchAnalytics'
 import Icon from './Icon'
+import PdfFileIcon from './PdfFileIcon'
 
 const RESUME_ACTIVITY_DAYS = 7
 const RECENT_RESUME_COUNT = 7
@@ -19,7 +20,7 @@ const SAMPLE_SEARCH_COUNTS = [
 const QUICK_TOOLS = [
   { icon: 'search', title: 'Search in Resumes', badge: 'AI', page: 'chat', tone: 'navy' },
   { icon: 'file', title: 'Search by JD', badge: 'AI', page: 'description', tone: 'orange' },
-  { icon: 'chat', title: 'Interview Kit', placeholder: true, tone: 'navy' },
+  { icon: 'chat', title: 'Interview Kit', badge: 'Open', page: 'interview-kit', tone: 'navy' },
 ]
 
 function getResumeField(resume, fields) {
@@ -163,7 +164,7 @@ function DashboardSearchStat({ counts }) {
         </div>
         <div className="dashboard-search-stat-row">
           <span className="dashboard-search-stat-name">
-            <Icon name="file" size={14} />
+            <Icon name="pdf" size={14} />
             Search by job description
           </span>
           <strong>{counts.jobDescriptionSearches}</strong>
@@ -336,7 +337,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
             aria-controls="workspace-sidebar-nav"
             title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <Icon name={isSidebarCollapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
+            <Icon name={isSidebarCollapsed ? 'chevronRight' : 'chevronLeft'} size={18} weight="duotone" />
           </button>
         </div>
 
@@ -349,7 +350,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
               aria-current={isDashboardPage ? 'page' : undefined}
               title="Dashboard"
             >
-              <Icon name="home" size={19} />
+              <Icon name="home" size={19} weight="duotone" />
               <span>Dashboard</span>
             </button>
           </div>
@@ -363,7 +364,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
               aria-current={page === 'chat' ? 'page' : undefined}
               title="Resume search"
             >
-              <Icon name="search" size={19} />
+              <Icon name="search" size={19} weight="duotone" />
               <span>Resume search</span>
             </button>
             <button
@@ -373,19 +374,18 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
               aria-current={page === 'description' ? 'page' : undefined}
               title="JD match"
             >
-              <Icon name="file" size={19} />
+              <Icon name="pdf" size={19} weight="duotone" />
               <span>JD match</span>
             </button>
             <button
-              className="dashboard-nav-link"
+              className={`dashboard-nav-link${page === 'interview-kit' ? ' is-active' : ''}`}
               type="button"
-              disabled
-              aria-disabled="true"
+              onClick={() => onNavigate('interview-kit')}
+              aria-current={page === 'interview-kit' ? 'page' : undefined}
               title="Interview Kit"
             >
-              <Icon name="chat" size={19} />
+              <Icon name="chat" size={19} weight="duotone" />
               <span>Interview Kit</span>
-              <span className="dashboard-nav-placeholder dashboard-skeleton" aria-hidden="true" />
             </button>
           </div>
 
@@ -399,7 +399,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                 aria-current={page === 'upload' ? 'page' : undefined}
                 title="Upload"
               >
-                <Icon name="upload" size={19} />
+                <Icon name="upload" size={19} weight="duotone" />
                 <span>Upload</span>
               </button>
             )}
@@ -410,7 +410,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
               aria-current={page === 'uploaded-resumes' ? 'page' : undefined}
               title="All resumes"
             >
-              <Icon name="files" size={19} />
+              <Icon name="files" size={19} weight="duotone" />
               <span>All resumes</span>
             </button>
             {isAdmin && (
@@ -421,7 +421,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                 aria-current={page === 'members' ? 'page' : undefined}
                 title="Users"
               >
-                <Icon name="users" size={19} />
+                <Icon name="users" size={19} weight="duotone" />
                 <span>Users</span>
               </button>
             )}
@@ -710,7 +710,10 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                   const dateLabel = dateKey ? dateKey.split('-').reverse().join('-') : 'Date unavailable'
                   return (
                     <div className="dashboard-resume-row" key={resume.id ?? resume.resume_id ?? index}>
-                      <span className="dashboard-resume-name">{name || 'Uploaded resume'}</span>
+                      <span className="dashboard-resume-name">
+                        <PdfFileIcon size={10} className="pdf-file-icon--tiny" />
+                        <span>{name || 'Uploaded resume'}</span>
+                      </span>
                       {role
                         ? <span className="dashboard-resume-role">{role}</span>
                         : <span className="dashboard-resume-role-skeleton dashboard-skeleton" aria-label="Role data unavailable" />}

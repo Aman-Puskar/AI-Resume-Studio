@@ -29,6 +29,7 @@ import {
   Pause,
   PencilSimple,
   Play,
+  Plus,
   Robot,
   ShieldCheck,
   SignOut,
@@ -76,6 +77,7 @@ const icons = {
   edit: PencilSimple,
   pdf: FilePdf,
   play: Play,
+  plus: Plus,
   bolt: Lightning,
   robot: Robot,
   search: MagnifyingGlass,
@@ -94,10 +96,17 @@ const icons = {
   warning: WarningCircle,
 }
 
-function Icon({ name, size = 20, weight = 'duotone' }) {
+function Icon({ name, size = 20, weight = 'regular' }) {
   const PhosphorIcon = icons[name]
   if (!PhosphorIcon) return null
-  return <PhosphorIcon size={size} weight={weight} aria-hidden="true" />
+  return (
+    <PhosphorIcon
+      className={`app-icon app-icon-${name}`}
+      size={size}
+      weight={weight}
+      aria-hidden="true"
+    />
+  )
 }
 
 export default Icon

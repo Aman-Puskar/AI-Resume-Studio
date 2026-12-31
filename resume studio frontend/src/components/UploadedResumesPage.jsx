@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { deleteResume, downloadResume, getUploadedResumes } from '../services/resumeApi'
+import { deleteResume, downloadDescriptionResume, getUploadedResumes } from '../services/resumeApi'
+import { isResumeSelected } from '../resumeSelection'
 import Icon from './Icon'
+import PdfFileIcon from './PdfFileIcon'
 
 const RESUMES_PAGE_SIZE = 10
 
@@ -18,6 +20,31 @@ function getCandidateId(resume) {
   return candidateId === null || candidateId === undefined || String(candidateId).trim() === ''
     ? null
     : candidateId
+}
+
+function getSourceHash(resume) {
+  const sourceHashKey = Object.keys(resume).find(
+    (key) => key.replace(/[^a-z0-9]/gi, '').toLowerCase() === 'sourcehash',
+  )
+  const sourceHash = sourceHashKey ? resume[sourceHashKey] : null
+  return sourceHash === null || sourceHash === undefined || String(sourceHash).trim() === ''
+    ? null
+    : String(sourceHash).trim()
+}
+
+function isResumeNameColumn(column) {
+  return ['resumename', 'filename', 'originalfilename'].includes(
+    column.replace(/[^a-z0-9]/gi, '').toLowerCase(),
+  )
+}
+
+function getResumeName(resume) {
+  const resumeNameKey = Object.keys(resume).find((key) => (
+    isResumeNameColumn(key)
+    && typeof resume[key] === 'string'
+    && resume[key].trim()
+  ))
+  return resumeNameKey ? resume[resumeNameKey].trim() : 'Uploaded resume'
 }
 
 function getResumeDateTimestamp(resume, dateColumn) {
@@ -41,14 +68,19 @@ function getResumeDateTimestamp(resume, dateColumn) {
   return Date.parse(value)
 }
 
-function UploadedResumesPage({ canDelete = false }) {
+function UploadedResumesPage({
+  canDelete = false,
+  selectedResumes = [],
+  onSelectResume,
+  onRemoveResume,
+}) {
   const [resumes, setResumes] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [downloadingCandidateId, setDownloadingCandidateId] = useState(null)
+  const [downloadingSourceHash, setDownloadingSourceHash] = useState(null)
   const [downloadError, setDownloadError] = useState('')
   const [deletingCandidateId, setDeletingCandidateId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
@@ -113,6 +145,7 @@ function UploadedResumesPage({ canDelete = false }) {
   }, [])
 
   const columns = [...new Set(resumes.flatMap((resume) => Object.keys(resume)))]
+    .filter((column) => column.replace(/[^a-z0-9]/gi, '').toLowerCase() !== 'sourcehash')
   const dateColumn = columns.find((column) =>
     column.replace(/[^a-z0-9]/gi, '').toLowerCase() === 'date',
   )
@@ -141,17 +174,18 @@ function UploadedResumesPage({ canDelete = false }) {
   const firstVisibleIndex = (activePage - 1) * RESUMES_PAGE_SIZE
   const visibleResumes = sortedResumes.slice(firstVisibleIndex, firstVisibleIndex + RESUMES_PAGE_SIZE)
 
-  async function handleDownload(candidateId) {
+  async function handleDownload(sourceHash) {
+    if (!sourceHash) return
     setDownloadError('')
-    setDownloadingCandidateId(candidateId)
+    setDownloadingSourceHash(sourceHash)
     try {
-      await downloadResume(candidateId)
+      await downloadDescriptionResume(sourceHash)
     } catch (error) {
       setDownloadError(
         error instanceof Error ? error.message : 'Could not download this resume.',
       )
     } finally {
-      setDownloadingCandidateId(null)
+      setDownloadingSourceHash(null)
     }
   }
 
@@ -173,6 +207,11 @@ function UploadedResumesPage({ canDelete = false }) {
     setDeletingCandidateId(candidateId)
     try {
       await deleteResume(candidateId)
+      const sourceHash = getSourceHash(resumePendingDelete)
+      if (sourceHash) {
+        onRemoveResume?.({ attachmentType: 'sourceHash', attachmentId: sourceHash })
+      }
+      onRemoveResume?.({ attachmentType: 'candidateId', attachmentId: candidateId })
       setResumes((current) => current.filter(
         (resume) => String(getCandidateId(resume)) !== String(candidateId),
       ))
@@ -270,18 +309,21 @@ function UploadedResumesPage({ canDelete = false }) {
                       {column}
                     </th>
                   ))}
-                  <th scope="col">{canDelete ? 'Actions' : 'Download'}</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleResumes.map((resume, index) => {
                   const candidateId = getCandidateId(resume)
-                  const isDownloading = candidateId !== null && downloadingCandidateId === candidateId
+                  const sourceHash = getSourceHash(resume)
+                  const isSelected = isResumeSelected(selectedResumes, 'sourceHash', sourceHash)
+                  const isDownloading = sourceHash !== null && downloadingSourceHash === sourceHash
                   const isDeleting = candidateId !== null && deletingCandidateId === candidateId
 
                   return (
                     <tr
                       key={resume.id ?? resume.resume_id ?? index}
+                      className={isSelected ? 'is-selected' : undefined}
                       style={{ animationDelay: `${index * 35}ms` }}
                     >
                       {columns.map((column) => (
@@ -289,7 +331,12 @@ function UploadedResumesPage({ canDelete = false }) {
                           key={column}
                           className={column === dateColumn ? 'uploaded-resumes-date-cell' : undefined}
                         >
-                          {formatCell(resume[column])}
+                          {isResumeNameColumn(column) ? (
+                            <span className="uploaded-resume-name">
+                              <PdfFileIcon size={10} className="pdf-file-icon--tiny" />
+                              <span>{formatCell(resume[column])}</span>
+                            </span>
+                          ) : formatCell(resume[column])}
                         </td>
                       ))}
                       <td>
@@ -297,15 +344,30 @@ function UploadedResumesPage({ canDelete = false }) {
                           <button
                             className="resume-download-icon-button"
                             type="button"
-                            onClick={() => handleDownload(candidateId)}
-                            disabled={candidateId === null || candidateId === undefined || downloadingCandidateId !== null || deletingCandidateId !== null}
+                            onClick={() => handleDownload(sourceHash)}
+                            disabled={sourceHash === null || downloadingSourceHash !== null || deletingCandidateId !== null}
                             aria-busy={isDownloading}
-                            aria-label={`Download resume for candidate ${candidateId ?? 'unknown'}`}
+                            aria-label={`Download ${getResumeName(resume)}`}
                             title="Download resume"
                           >
                             {isDownloading
                               ? <span className="spinner" />
                               : <Icon name="download" size={18} />}
+                          </button>
+                          <button
+                            className={`resume-select-icon-button${isSelected ? ' is-selected' : ''}`}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => onSelectResume({
+                              resumeName: getResumeName(resume),
+                              attachmentType: 'sourceHash',
+                              attachmentId: sourceHash,
+                            })}
+                            disabled={sourceHash === null}
+                            aria-label={`Select ${getResumeName(resume)}`}
+                            title="Select resume"
+                          >
+                            <Icon name={isSelected ? 'check' : 'plus'} size={18} />
                           </button>
                           {canDelete && (
                             <button
@@ -315,14 +377,14 @@ function UploadedResumesPage({ canDelete = false }) {
                                 setDeleteError('')
                                 setResumePendingDelete(resume)
                               }}
-                              disabled={candidateId === null || candidateId === undefined || deletingCandidateId !== null || downloadingCandidateId !== null}
+                              disabled={candidateId === null || candidateId === undefined || deletingCandidateId !== null || downloadingSourceHash !== null}
                               aria-busy={isDeleting}
                               aria-label={`Delete resume for candidate ${candidateId ?? 'unknown'}`}
                               title="Delete resume"
                             >
                               {isDeleting
                                 ? <span className="spinner" />
-                                : <Icon name="trash" size={17} />}
+                                : <Icon name="trash" size={18} />}
                             </button>
                           )}
                         </div>

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+import PdfFileIcon from './PdfFileIcon'
 import BackendResult from './BackendResult'
 import TypewriterMarkdown from './TypewriterMarkdown'
 import TypewriterText from './TypewriterText'
 import { generateAnswerAudio } from '../services/audioApi'
 import { downloadDescriptionResume } from '../services/resumeApi'
+import { isResumeSelected } from '../resumeSelection'
 
 const PREBUILT_QUESTIONS = [
   'How many resumes are uploaded today',
@@ -260,7 +262,7 @@ function ResponseTime({ message }) {
   )
 }
 
-function ResumeSources({ sources, messageId }) {
+function ResumeSources({ sources, messageId, selectedResumes = [], onSelectResume }) {
   const detailsId = `resume-source-details-${messageId}`
   const [downloadingHash, setDownloadingHash] = useState('')
   const [downloadError, setDownloadError] = useState('')
@@ -311,31 +313,52 @@ function ResumeSources({ sources, messageId }) {
           aria-label="Matching resumes"
         >
           <ul className="chat-resume-source-list">
-            {sources.map(({ resumeFileName, sourceHash }, index) => (
-              <li
-                className="chat-resume-source-item"
-                key={`${sourceHash || resumeFileName}-${index}`}
-                data-source-hash={sourceHash || undefined}
-              >
-                <button
-                  className="chat-resume-source-download"
-                  type="button"
-                  disabled={!sourceHash || Boolean(downloadingHash)}
-                  aria-busy={downloadingHash === sourceHash}
-                  onClick={() => downloadSource(sourceHash)}
-                  title={sourceHash ? `Download ${resumeFileName}` : 'Source hash unavailable'}
+            {sources.map(({ resumeFileName, sourceHash }, index) => {
+              const isSelected = isResumeSelected(selectedResumes, 'sourceHash', sourceHash)
+
+              return (
+                <li
+                  className="chat-resume-source-item"
+                  key={`${sourceHash || resumeFileName}-${index}`}
+                  data-source-hash={sourceHash || undefined}
                 >
-                  <span className="chat-resume-source-file-icon" aria-hidden="true">
-                    <Icon name="pdf" size={20} />
-                    <span>PDF</span>
-                  </span>
-                  <span className="chat-resume-source-file-name">
-                    {downloadingHash === sourceHash ? 'Downloading...' : resumeFileName}
-                  </span>
-                  <Icon name="download" size={17} />
-                </button>
-              </li>
-            ))}
+                  <div className="chat-resume-source-row">
+                    <PdfFileIcon size={20} className="pdf-file-icon--chat" />
+                    <span className="chat-resume-source-file-name">{resumeFileName}</span>
+                    <span className="chat-resume-source-actions">
+                      <button
+                        className="chat-resume-source-action chat-resume-source-download"
+                        type="button"
+                        disabled={!sourceHash || Boolean(downloadingHash)}
+                        aria-busy={Boolean(sourceHash && downloadingHash === sourceHash)}
+                        onClick={() => downloadSource(sourceHash)}
+                        title={sourceHash ? `Download ${resumeFileName}` : 'Source hash unavailable'}
+                        aria-label={`Download ${resumeFileName}`}
+                      >
+                        {sourceHash && downloadingHash === sourceHash
+                          ? <span className="spinner" />
+                          : <Icon name="download" size={17} />}
+                      </button>
+                      <button
+                        className={`chat-resume-source-action chat-resume-source-select${isSelected ? ' is-selected' : ''}`}
+                        type="button"
+                        disabled={!sourceHash}
+                        aria-pressed={isSelected}
+                        onClick={() => onSelectResume({
+                          resumeName: resumeFileName,
+                          attachmentType: 'sourceHash',
+                          attachmentId: sourceHash,
+                        })}
+                        title="Select resume"
+                        aria-label={`Select ${resumeFileName}`}
+                      >
+                        <Icon name={isSelected ? 'check' : 'plus'} size={17} />
+                      </button>
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
           {downloadError && <p className="chat-resume-source-error" role="alert">{downloadError}</p>}
         </div>
@@ -344,7 +367,13 @@ function ResumeSources({ sources, messageId }) {
   )
 }
 
-function ConversationMessage({ message, isSending, onSuggestedQuestion }) {
+function ConversationMessage({
+  message,
+  isSending,
+  onSuggestedQuestion,
+  selectedResumes = [],
+  onSelectResume,
+}) {
   const [completedAnswerVersion, setCompletedAnswerVersion] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
   const [isSpeaking, setIsSpeaking] = useState(false)
@@ -532,7 +561,12 @@ function ConversationMessage({ message, isSending, onSuggestedQuestion }) {
                     </span>
                   </p>
                 )}
-                <ResumeSources sources={resumeSources} messageId={message.id} />
+                <ResumeSources
+                  sources={resumeSources}
+                  messageId={message.id}
+                  selectedResumes={selectedResumes}
+                  onSelectResume={onSelectResume}
+                />
               </div>
             )}
           </div>
@@ -587,7 +621,14 @@ function ConversationMessage({ message, isSending, onSuggestedQuestion }) {
   )
 }
 
-function ChatConversation({ messages, isSending, onSuggestedQuestion, userName }) {
+function ChatConversation({
+  messages,
+  isSending,
+  onSuggestedQuestion,
+  onSelectResume,
+  selectedResumes = [],
+  userName,
+}) {
   if (messages.length === 0) {
     return (
       <div className="chat-empty" aria-label="Suggested questions">
@@ -618,6 +659,8 @@ function ChatConversation({ messages, isSending, onSuggestedQuestion, userName }
       message={message}
       isSending={isSending}
       onSuggestedQuestion={onSuggestedQuestion}
+      selectedResumes={selectedResumes}
+      onSelectResume={onSelectResume}
     />
   ))
 }

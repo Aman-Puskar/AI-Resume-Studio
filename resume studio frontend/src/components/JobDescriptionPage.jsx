@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { downloadDescriptionResume, searchResumesByDescription } from '../services/resumeApi'
 import { playReceiveSound, playSendSound } from '../services/chatSounds'
+import { isResumeSelected } from '../resumeSelection'
 import ChatComposer from './ChatComposer'
 import Icon from './Icon'
+import PdfFileIcon from './PdfFileIcon'
 import TypewriterText from './TypewriterText'
 import { useVoiceInput } from './useVoiceInput'
 
@@ -224,12 +226,15 @@ function MatchRow({
   index,
   downloadingHash,
   onSelect,
+  selectedResumes = [],
+  onSelectResume,
   onAnimationComplete,
 }) {
   const sourceHash = match.source_hash
   const hasSourceHash = sourceHash !== null
     && sourceHash !== undefined
     && String(sourceHash).trim() !== ''
+  const isSelected = isResumeSelected(selectedResumes, 'sourceHash', sourceHash)
   const [isSourceTyped, setIsSourceTyped] = useState(false)
   const [isScoreTyped, setIsScoreTyped] = useState(false)
   const hasCompletedAnimationRef = useRef(false)
@@ -252,9 +257,7 @@ function MatchRow({
         aria-label={`Match ${index + 1}: ${formatCell(match.source)}`}
         style={{ '--match-score-progress': `${getScoreProgress(match.score)}%` }}
       >
-        <span className="description-match-file-icon" aria-hidden="true">
-          <Icon name="pdf" size={19} />
-        </span>
+        <PdfFileIcon size={17} className="pdf-file-icon--compact" />
         <span className="description-match-source" title={formatCell(match.source)}>
           <TypewriterText
             text={formatCell(match.source)}
@@ -292,13 +295,34 @@ function MatchRow({
         >
           <Icon name="download" size={18} weight="bold" />
         </button>
+        <button
+          className={`description-match-select${isSelected ? ' is-selected' : ''}`}
+          type="button"
+          aria-pressed={isSelected}
+          aria-label={`Select ${formatCell(match.source)}`}
+          disabled={!hasSourceHash}
+          onClick={() => onSelectResume({
+            resumeName: formatCell(match.source),
+            attachmentType: 'sourceHash',
+            attachmentId: sourceHash,
+          })}
+          title="Select resume"
+        >
+          <Icon name={isSelected ? 'check' : 'plus'} size={18} weight="bold" />
+        </button>
       </div>
       <MatchDetails details={match.details} />
     </div>
   )
 }
 
-function MatchRows({ matches, downloadingHash, onSelect }) {
+function MatchRows({
+  matches,
+  downloadingHash,
+  onSelect,
+  selectedResumes = [],
+  onSelectResume,
+}) {
   const [visibleCount, setVisibleCount] = useState(1)
 
   function revealNext(index) {
@@ -315,6 +339,8 @@ function MatchRows({ matches, downloadingHash, onSelect }) {
           index={index}
           downloadingHash={downloadingHash}
           onSelect={onSelect}
+          selectedResumes={selectedResumes}
+          onSelectResume={onSelectResume}
           onAnimationComplete={() => revealNext(index)}
         />
       ))}
@@ -385,7 +411,7 @@ function MatchRowsSkeleton({ message }) {
   )
 }
 
-function JobDescriptionPage() {
+function JobDescriptionPage({ selectedResumes = [], onSelectResume }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -523,7 +549,7 @@ function JobDescriptionPage() {
           <div className={`conversation-content${messages.length === 0 ? ' is-description-empty' : ''}`}>
             {messages.length === 0 ? (
               <div className="chat-empty description-search-empty">
-                <span className="description-search-icon"><Icon name="file" size={28} /></span>
+                <span className="description-search-icon"><Icon name="pdf" size={28} /></span>
                 <h2>Find the Best Resume Matches</h2>
                 <p>Enter a job description below to identify candidates whose skills and experience best match your requirements.</p>
                 {composer}
@@ -558,7 +584,9 @@ function JobDescriptionPage() {
                               <MatchRows
                                 matches={message.matches}
                                 downloadingHash={downloadingHash}
+                                selectedResumes={selectedResumes}
                                 onSelect={handleMatchSelect}
+                                onSelectResume={onSelectResume}
                               />
                             )
                         )}

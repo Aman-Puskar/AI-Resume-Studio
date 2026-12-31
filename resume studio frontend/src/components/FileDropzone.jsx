@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from './Icon'
+import PdfFileIcon from './PdfFileIcon'
 
 function getStatusLabel(status) {
   if (status === 'complete') return 'Done'
@@ -52,7 +53,7 @@ function FileDropzone({
                   key={`${file.name}-${file.size}-${file.lastModified}`}
                 >
                   <div className="upload-queue-file">
-                    <span className="file-icon"><Icon name="file" size={19} /></span>
+                    <PdfFileIcon size={12} className="pdf-file-icon--queue" />
                     <span className="file-details">
                       <strong title={file.name}>{file.name}</strong>
                       <span>{(file.size / (1024 * 1024)).toFixed(2)} MB</span>

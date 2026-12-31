@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { AuthProvider } from './components/AuthContext'
 import ChatPage from './components/ChatPage'
 import DashboardPage from './components/DashboardPage'
+import InterviewKitPage from './components/InterviewKitPage'
 import JobDescriptionPage from './components/JobDescriptionPage'
 import LoginPage from './components/LoginPage'
 import MembersPage from './components/MembersPage'
 import UploadedResumesPage from './components/UploadedResumesPage'
 import UploadPage from './components/UploadPage'
 import { useAuth } from './components/useAuth'
+import { getResumeSelectionKey } from './resumeSelection'
 import './styles/app.css'
 
 const ADMIN_ONLY_PAGES = ['upload', 'members']
@@ -23,8 +25,8 @@ function getInitialPage() {
   if (path === '/dashboard' || path === '/admin' || path === '/user' || path === '/member') {
     return 'dashboard'
   }
-  return path === '/upload' || path === '/chat' || path === '/description' || path === '/uploaded-resumes'
-    || path === '/members'
+  return path === '/upload' || path === '/chat' || path === '/description' || path === '/interview-kit'
+    || path === '/uploaded-resumes' || path === '/members'
     ? path.slice(1)
     : 'login'
 }
@@ -32,6 +34,7 @@ function getInitialPage() {
 function AppContent() {
   const [page, setPage] = useState(getInitialPage)
   const [theme, setTheme] = useState(getInitialTheme)
+  const [selectedResumes, setSelectedResumes] = useState([])
   const { user, status, message, setMessage, login, logout } = useAuth()
 
   useLayoutEffect(() => {
@@ -107,6 +110,38 @@ function AppContent() {
     setPage(nextPage)
   }
 
+  function handleSelectResume(resume) {
+    const selectionKey = getResumeSelectionKey(resume)
+    if (!selectionKey) return
+
+    setSelectedResumes((current) => {
+      const isSelected = current.some((selected) => getResumeSelectionKey(selected) === selectionKey)
+
+      return isSelected
+        ? current.filter((selected) => getResumeSelectionKey(selected) !== selectionKey)
+        : [...current, resume]
+    })
+  }
+
+  function handleRemoveResume(resume) {
+    const selectionKey = getResumeSelectionKey(resume)
+    if (!selectionKey) return
+    setSelectedResumes((current) => current.filter(
+      (selected) => getResumeSelectionKey(selected) !== selectionKey,
+    ))
+  }
+
+  function handleLogin(...credentials) {
+    setSelectedResumes([])
+    return login(...credentials)
+  }
+
+  function handleLogout() {
+    setSelectedResumes([])
+    logout()
+    navigate('login')
+  }
+
   if (status === 'checking') {
     return (
       <div className="auth-loading auth-screen" role="status">
@@ -118,7 +153,7 @@ function AppContent() {
   if (!user || status !== 'authenticated') {
     return (
       <LoginPage
-        onLogin={login}
+        onLogin={handleLogin}
         isLoading={status === 'authenticating'}
         message={message}
         onClearMessage={() => setMessage('')}
@@ -133,7 +168,7 @@ function AppContent() {
       theme={theme}
       onToggleTheme={() => setTheme((currentTheme) => currentTheme === 'dark' ? 'light' : 'dark')}
       onNavigate={navigate}
-      onLogout={() => { logout(); navigate('login') }}
+      onLogout={handleLogout}
     >
       <>
         <div
@@ -141,10 +176,17 @@ function AppContent() {
           style={{ display: page === 'chat' || page === 'description' ? undefined : 'none' }}
         >
           <div className="page-transition" style={{ display: page === 'chat' ? undefined : 'none' }}>
-            <ChatPage user={user} />
+            <ChatPage
+              user={user}
+              selectedResumes={selectedResumes}
+              onSelectResume={handleSelectResume}
+            />
           </div>
           <div className="page-transition" style={{ display: page === 'description' ? undefined : 'none' }}>
-            <JobDescriptionPage />
+            <JobDescriptionPage
+              selectedResumes={selectedResumes}
+              onSelectResume={handleSelectResume}
+            />
           </div>
         </div>
         <div
@@ -153,13 +195,24 @@ function AppContent() {
           style={{ display: page === 'chat' || page === 'description' ? 'none' : undefined }}
         >
           <div
-            className={`page-transition inner-page-frame${page === 'upload' ? ' upload-page-frame' : ''}${page === 'uploaded-resumes' ? ' uploaded-resumes-frame' : ''}`}
+            className={`page-transition inner-page-frame${page === 'upload' ? ' upload-page-frame' : ''}${page === 'uploaded-resumes' ? ' uploaded-resumes-frame' : ''}${page === 'interview-kit' ? ' interview-kit-frame' : ''}`}
           >
             {page === 'upload' && user.role === 'admin' && <UploadPage />}
             {page === 'uploaded-resumes' && (
-              <UploadedResumesPage canDelete={user.role === 'admin'} />
+              <UploadedResumesPage
+                canDelete={user.role === 'admin'}
+                selectedResumes={selectedResumes}
+                onSelectResume={handleSelectResume}
+                onRemoveResume={handleRemoveResume}
+              />
             )}
             {page === 'members' && user.role === 'admin' && <MembersPage />}
+            {page === 'interview-kit' && (
+              <InterviewKitPage
+                selectedResumes={selectedResumes}
+                onRemoveResume={handleRemoveResume}
+              />
+            )}
           </div>
         </div>
       </>

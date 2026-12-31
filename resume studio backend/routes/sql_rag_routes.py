@@ -113,6 +113,7 @@ def get_all_uploaded_resumes(user: UserAuthentication = Depends(is_authenticated
                                 Candidate.date,
                                 Candidate.source_file, 
                                 Candidate.name, 
+                                Candidate.source_hash,
                                 Candidate.email, 
                                 Candidate.job_title
                                 )
@@ -123,6 +124,7 @@ def get_all_uploaded_resumes(user: UserAuthentication = Depends(is_authenticated
                             "Date": row['date'].strftime("%d-%m-%Y"),
                             "Candidate name": row["name"],
                             "Resume name": row["source_file"].split("_", 1)[-1],
+                            "Source hash": row["source_hash"],
                             "Email": row["email"],
                             "Job title": row["job_title"]
                         }

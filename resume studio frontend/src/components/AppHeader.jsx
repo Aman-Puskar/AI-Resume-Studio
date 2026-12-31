@@ -5,6 +5,7 @@ const ADMIN_MENU_ITEMS = [
   { label: 'Home', icon: 'home', action: 'home' },
   { label: 'Search in Resumes', icon: 'search', page: 'chat' },
   { label: 'Search by Job Description', icon: 'file', page: 'description' },
+  { label: 'Interview Kit', icon: 'chat', page: 'interview-kit' },
   { label: 'Upload Resumes', icon: 'upload', page: 'upload' },
   { label: 'Users', icon: 'users', page: 'members' },
   { label: 'View All Uploaded Resumes', icon: 'files', page: 'uploaded-resumes' },
@@ -15,6 +16,7 @@ const USER_MENU_ITEMS = [
   { label: 'Home', icon: 'home', action: 'home' },
   { label: 'Search in Resumes', icon: 'search', page: 'chat' },
   { label: 'Search by Job Description', icon: 'file', page: 'description' },
+  { label: 'Interview Kit', icon: 'chat', page: 'interview-kit' },
   { label: 'View All Uploaded Resumes', icon: 'files', page: 'uploaded-resumes' },
   { label: 'Logout', icon: 'logout', action: 'logout' },
 ]
@@ -23,6 +25,7 @@ const PAGE_LABELS = {
   dashboard: 'Dashboard',
   chat: 'Search in Resumes',
   description: 'Search by Job Description',
+  'interview-kit': 'Interview Kit',
   upload: 'Upload Resumes',
   'uploaded-resumes': 'Uploaded Resumes',
   members: 'Users',

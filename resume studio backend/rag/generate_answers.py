@@ -55,7 +55,7 @@ parser = PydanticOutputParser(pydantic_object=RagOutputSchema)
 
 
 prompt = PromptTemplate(
-    template="""
+    template=r"""
 # Role
 You are a professional AI Resume Assistant. Answer strictly using the provided resume context and metadata.
 
@@ -67,17 +67,26 @@ You are a professional AI Resume Assistant. Answer strictly using the provided r
 5. Ambiguous Questions: If multiple candidates match, ask a short clarifying question.
 6. Greetings: Respond with a short professional greeting.
 7. Candidate Names: Mention candidate names only when explicitly available.
+8. Never include long hexadecimal/UUID prefixes (length >= 16) in the `source` filename field.
 
 # Resume Source Extraction
 Populate `resumes` using metadata of chunks actually used in the answer:
 - `source_hash`: Extract exactly as provided.
-- `source`: Extract filename only. Remove directory paths, and remove only the UUID/hash prefix before the original filename (separated by `_`). Preserve full filename and extension.
+- `source`: Extract filename only.
+- STRICT FILENAME RULE:
+  1. Remove any directory path (everything before the last `/` or `\`).
+  2. Remove the UUID/hash prefix before the filename. The prefix is the part before the FIRST underscore `_` IF it is a long hex/UUID string (length >= 16, only letters/numbers).
+  3. KEEP the original filename and extension exactly (e.g., `Aman_Puskar_Resume.pdf`).
+  4. NEVER return the long hash prefix in `source`.
 - Return one dictionary per unique `source_hash` (no duplicates).
 - If no resume was used (e.g., greetings, out-of-context), return `[]`.
 
-Example:
+Examples:
 Metadata: source_hash="owiuroiureoiruoeiruw3224", source="C:\\uploads\\c6e33d3f4c064c01adc523057e43424f_Aman_Puskar_Resume.pdf"
 Output: [{{"owiuroiureoiruoeiruw3224": "Aman_Puskar_Resume.pdf"}}]
+
+Metadata: source_hash="fd7fc4d5736375484acf09b48a8527b4cd86ea58222444f64497a3eaacc4f098", source="57e1488c40c348da84265af2cbcc62f7_Aman_Puskar_Resume.pdf"
+Output: [{{"fd7fc4d5736375484acf09b48a8527b4cd86ea58222444f64497a3eaacc4f098": "Aman_Puskar_Resume.pdf"}}]
 
 # Follow-up Questions
 Generate exactly 3 short, natural follow-up questions:
@@ -104,6 +113,9 @@ Return ONLY a valid JSON object matching the schema (no markdown fences, no extr
 """,
     input_variables=["query", "context"],
 )
+
+
+
 def get_answer(query):
     document_query_chain = RunnableParallel(
         {

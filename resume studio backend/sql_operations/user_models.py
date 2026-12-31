@@ -1,6 +1,6 @@
 from sql_operations.connections import Base
-from sqlalchemy import Column, Integer, String, Float, Boolean
-
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, func
+from sqlalchemy.orm import relationship
 
 
 class UserModel(Base):
@@ -13,3 +13,31 @@ class UserModel(Base):
     email = Column(String(255), nullable=False, unique=True)
     role =Column(String(100), nullable=False)
     token_version = Column(Integer, default=187, nullable=False)
+
+
+    resume_selections = relationship(
+        "ResumeSelection",
+        back_populates="user",
+        cascade="all, delete-orphan"
+    )
+
+
+
+class ResumeSelection(Base):
+    __tablename__ = "resume_selections"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user_detail.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    candidate_name = Column(String(200), nullable=True)
+    job_title = Column(String(200), nullable=True)
+    resume_name = Column(String(300), nullable=False)
+    source_hash = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+    # Link back to user
+    user = relationship("UserModel", back_populates="resume_selections")
