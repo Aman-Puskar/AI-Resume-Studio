@@ -9,7 +9,7 @@
 
 # create_tables.py
 from sql_operations.connections import Base, engine
-from sql_operations.user_models import UserModel, ResumeSelectionModel   # ✅ must import both classes
+from sql_operations.user_models import UserModel, ResumeSelectionModel, UserSearchAnalytics   # ✅ must import both classes
 
 Base.metadata.create_all(engine)
 print("Tables are ready")

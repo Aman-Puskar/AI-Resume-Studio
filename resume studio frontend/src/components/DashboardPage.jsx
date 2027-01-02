@@ -1,22 +1,13 @@
 import { useEffect, useState } from 'react'
 import { getMembers } from '../services/authApi'
-import { getResumeDateCounts, getUploadedResumes } from '../services/resumeApi'
-import { getSearchAnalytics, SEARCH_ANALYTICS_UPDATED_EVENT } from '../services/searchAnalytics'
+import { getResumeDateCounts, getSearchDateCounts, getUploadedResumes } from '../services/resumeApi'
 import Icon from './Icon'
 import PdfFileIcon from './PdfFileIcon'
 
 const RESUME_ACTIVITY_DAYS = 7
 const RECENT_RESUME_COUNT = 7
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'resume-studio-sidebar-collapsed'
-const SAMPLE_SEARCH_COUNTS = [
-  { resumeSearches: 1, jobDescriptionSearches: 0 },
-  { resumeSearches: 1, jobDescriptionSearches: 1 },
-  { resumeSearches: 2, jobDescriptionSearches: 0 },
-  { resumeSearches: 1, jobDescriptionSearches: 1 },
-  { resumeSearches: 2, jobDescriptionSearches: 1 },
-  { resumeSearches: 1, jobDescriptionSearches: 2 },
-  { resumeSearches: 0, jobDescriptionSearches: 0 },
-]
+const LEGACY_SEARCH_ANALYTICS_STORAGE_KEY = 'resume-studio-search-analytics-v1'
 const QUICK_TOOLS = [
   { icon: 'search', title: 'Search in Resumes', badge: 'AI', page: 'chat', tone: 'navy' },
   { icon: 'file', title: 'Search by JD', badge: 'AI', page: 'description', tone: 'orange' },
@@ -74,18 +65,6 @@ function getInitialSidebarCollapsed() {
   return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true'
 }
 
-function getDailySearchCounts(analytics, dateKey) {
-  const counts = analytics[dateKey]
-  return {
-    resumeSearches: Number.isInteger(counts?.resumeSearches) && counts.resumeSearches >= 0
-      ? counts.resumeSearches
-      : 0,
-    jobDescriptionSearches: Number.isInteger(counts?.jobDescriptionSearches) && counts.jobDescriptionSearches >= 0
-      ? counts.jobDescriptionSearches
-      : 0,
-  }
-}
-
 function parseActivityDate(date) {
   const dayMonthYear = /^(\d{2})-(\d{2})-(\d{4})$/.exec(date)
   if (dayMonthYear) {
@@ -103,7 +82,17 @@ function parseActivityDate(date) {
   return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : null
 }
 
-function normalizeActivity(records) {
+function getRecentActivityDateKeys(referenceDate) {
+  const today = new Date(referenceDate)
+  today.setHours(0, 0, 0, 0)
+  return Array.from({ length: RESUME_ACTIVITY_DAYS }, (_, index) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() - RESUME_ACTIVITY_DAYS + index + 1)
+    return formatActivityDateKey(date)
+  })
+}
+
+function normalizeActivity(records, referenceDate) {
   const recordsByDate = new Map()
   records.forEach((record) => {
     const date = getNormalizedField(record, ['date'])
@@ -125,14 +114,44 @@ function normalizeActivity(records) {
     })
   })
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return Array.from({ length: RESUME_ACTIVITY_DAYS }, (_, index) => {
-    const date = new Date(today)
-    date.setDate(today.getDate() - RESUME_ACTIVITY_DAYS + index + 1)
-    const dateKey = formatActivityDateKey(date)
-    return recordsByDate.get(dateKey) ?? { dateKey, count: 0, names: [] }
+  return getRecentActivityDateKeys(referenceDate).map((dateKey) =>
+    recordsByDate.get(dateKey) ?? { dateKey, count: 0, names: [] },
+  )
+}
+
+function normalizeSearchActivity(records, referenceDate) {
+  const recordsByDate = new Map()
+  records.forEach((record) => {
+    const rawDate = getNormalizedField(record, ['date'])
+    const dateKey = typeof rawDate === 'string' ? parseActivityDate(rawDate) : null
+    const rawResumeCount = getNormalizedField(record, ['resumesearch', 'resumesearches'])
+    const rawJobDescriptionCount = getNormalizedField(record, ['jdsearch', 'jobdescriptionsearch', 'jobdescriptionsearches'])
+    const resumeSearches = typeof rawResumeCount === 'number'
+      ? rawResumeCount
+      : typeof rawResumeCount === 'string' && rawResumeCount.trim()
+        ? Number(rawResumeCount)
+        : NaN
+    const jobDescriptionSearches = typeof rawJobDescriptionCount === 'number'
+      ? rawJobDescriptionCount
+      : typeof rawJobDescriptionCount === 'string' && rawJobDescriptionCount.trim()
+        ? Number(rawJobDescriptionCount)
+        : NaN
+    if (
+      !dateKey
+      || !Number.isInteger(resumeSearches)
+      || resumeSearches < 0
+      || !Number.isInteger(jobDescriptionSearches)
+      || jobDescriptionSearches < 0
+    ) {
+      throw new Error('The search analytics service returned invalid date or count data.')
+    }
+
+    recordsByDate.set(dateKey, { dateKey, resumeSearches, jobDescriptionSearches })
   })
+
+  return getRecentActivityDateKeys(referenceDate).map((dateKey) =>
+    recordsByDate.get(dateKey) ?? { dateKey, resumeSearches: 0, jobDescriptionSearches: 0 },
+  )
 }
 
 function DashboardStat({ label, value, isLoading, isUnavailable, error }) {
@@ -150,7 +169,17 @@ function DashboardStat({ label, value, isLoading, isUnavailable, error }) {
   )
 }
 
-function DashboardSearchStat({ counts }) {
+function DashboardSearchStat({ counts, isLoading, error }) {
+  function renderCount(count) {
+    if (isLoading) {
+      return <span className="dashboard-stat-skeleton dashboard-skeleton" aria-label="Loading search counts" />
+    }
+    if (error) {
+      return <span className="dashboard-stat-unavailable" title={error}>Unavailable</span>
+    }
+    return <strong>{count}</strong>
+  }
+
   return (
     <article className="dashboard-stat-card dashboard-search-stat-card">
       <span className="dashboard-stat-label">AI searches today</span>
@@ -160,14 +189,14 @@ function DashboardSearchStat({ counts }) {
             <Icon name="search" size={14} />
             Search in resumes
           </span>
-          <strong>{counts.resumeSearches}</strong>
+          {renderCount(counts.resumeSearches)}
         </div>
         <div className="dashboard-search-stat-row">
           <span className="dashboard-search-stat-name">
             <Icon name="pdf" size={14} />
             Search by job description
           </span>
-          <strong>{counts.jobDescriptionSearches}</strong>
+          {renderCount(counts.jobDescriptionSearches)}
         </div>
       </div>
     </article>
@@ -181,13 +210,15 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
   const [resumeError, setResumeError] = useState('')
   const [resumeActivity, setResumeActivity] = useState(null)
   const [activityError, setActivityError] = useState('')
-  const [searchAnalytics, setSearchAnalytics] = useState(getSearchAnalytics)
   const [showUploads, setShowUploads] = useState(true)
   const [showSearches, setShowSearches] = useState(true)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(getInitialSidebarCollapsed)
   const [members, setMembers] = useState(null)
   const [memberError, setMemberError] = useState('')
-  const [todayDateKey] = useState(() => formatActivityDateKey(new Date()))
+  const [searchActivity, setSearchActivity] = useState(null)
+  const [searchActivityError, setSearchActivityError] = useState('')
+  const [activityReferenceDate] = useState(() => new Date())
+  const todayDateKey = formatActivityDateKey(activityReferenceDate)
   const displayName = [user.name, user.username, user.email]
     .find((value) => typeof value === 'string' && value.trim())?.trim() || 'there'
   const firstName = displayName.split('@')[0].split(/\s+/)[0]
@@ -201,6 +232,10 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(isSidebarCollapsed))
   }, [isSidebarCollapsed])
+
+  useEffect(() => {
+    window.localStorage.removeItem(LEGACY_SEARCH_ANALYTICS_STORAGE_KEY)
+  }, [])
 
   useEffect(() => {
     if (!isDashboardPage) return undefined
@@ -225,17 +260,26 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
   }, [isDashboardPage])
 
   useEffect(() => {
-    function refreshSearchAnalytics() {
-      setSearchAnalytics(getSearchAnalytics())
-    }
+    if (!isDashboardPage) return undefined
+    let isActive = true
 
-    window.addEventListener(SEARCH_ANALYTICS_UPDATED_EVENT, refreshSearchAnalytics)
-    window.addEventListener('storage', refreshSearchAnalytics)
+    getSearchDateCounts()
+      .then((records) => {
+        if (isActive) {
+          setSearchActivity(normalizeSearchActivity(records, activityReferenceDate))
+          setSearchActivityError('')
+        }
+      })
+      .catch((error) => {
+        if (isActive) {
+          setSearchActivityError(error instanceof Error ? error.message : 'Could not load search analytics.')
+        }
+      })
+
     return () => {
-      window.removeEventListener(SEARCH_ANALYTICS_UPDATED_EVENT, refreshSearchAnalytics)
-      window.removeEventListener('storage', refreshSearchAnalytics)
+      isActive = false
     }
-  }, [])
+  }, [isDashboardPage, activityReferenceDate])
 
   useEffect(() => {
     if (!isDashboardPage) return undefined
@@ -244,7 +288,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
     getResumeDateCounts()
       .then((records) => {
         if (isActive) {
-          setResumeActivity(normalizeActivity(records))
+          setResumeActivity(normalizeActivity(records, activityReferenceDate))
           setActivityError('')
         }
       })
@@ -257,7 +301,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
     return () => {
       isActive = false
     }
-  }, [isDashboardPage])
+  }, [isDashboardPage, activityReferenceDate])
 
   useEffect(() => {
     if (!isDashboardPage) return undefined
@@ -290,22 +334,23 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
       })
       .slice(0, RECENT_RESUME_COUNT)
     : []
-  const todaySearchCounts = getDailySearchCounts(searchAnalytics, todayDateKey)
-  const searchActivity = (resumeActivity ?? []).map((item, index) => {
-    const storedCounts = searchAnalytics[item.dateKey]
-    const counts = item.dateKey === todayDateKey
-      ? todaySearchCounts
-      : storedCounts
-        ? getDailySearchCounts(searchAnalytics, item.dateKey)
-        : SAMPLE_SEARCH_COUNTS[index]
-    return { ...item, ...counts }
-  })
-  const totalSearchCounts = searchActivity.map((item) =>
+  const todaySearchCounts = searchActivity?.find((item) => item.dateKey === todayDateKey)
+    ?? { resumeSearches: 0, jobDescriptionSearches: 0 }
+  const hasSearchActivity = searchActivity !== null && !searchActivityError
+  const searchActivityByDate = new Map((searchActivity ?? []).map((item) => [item.dateKey, item]))
+  const chartSearchActivity = (resumeActivity ?? []).map((item) => ({
+    ...item,
+    ...(searchActivityByDate.get(item.dateKey) ?? {
+      resumeSearches: 0,
+      jobDescriptionSearches: 0,
+    }),
+  }))
+  const totalSearchCounts = chartSearchActivity.map((item) =>
     item.resumeSearches + item.jobDescriptionSearches,
   )
   const chartValues = [
     ...(showUploads ? (resumeActivity ?? []).map((item) => item.count) : []),
-    ...(showSearches ? totalSearchCounts : []),
+    ...(showSearches && hasSearchActivity ? totalSearchCounts : []),
   ]
   const chartMax = Math.max(
     1,
@@ -477,7 +522,11 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
             isLoading={resumes === null && !resumeError}
             error={resumeError}
           />
-          <DashboardSearchStat counts={todaySearchCounts} />
+          <DashboardSearchStat
+            counts={todaySearchCounts}
+            isLoading={searchActivity === null && !searchActivityError}
+            error={searchActivityError}
+          />
           <DashboardStat label="Interview kits" isUnavailable />
           <DashboardStat
             label="Team"
@@ -487,9 +536,9 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
           />
         </section>
 
-        {(resumeError || memberError) && (
+        {(resumeError || memberError || searchActivityError) && (
           <p className="dashboard-data-error" role="alert">
-            {[resumeError, memberError].filter(Boolean).join(' ')}
+            {[resumeError, memberError, searchActivityError].filter(Boolean).join(' ')}
           </p>
         )}
 
@@ -558,11 +607,11 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                 className="dashboard-bar-chart"
                 role="group"
                 aria-label={
-                  showUploads && showSearches
+                  showUploads && showSearches && hasSearchActivity
                     ? 'Resume uploads and AI searches by date'
                     : showUploads
                       ? 'Resume uploads by date'
-                      : showSearches
+                      : showSearches && hasSearchActivity
                         ? 'AI searches by date'
                         : 'No chart series selected'
                 }
@@ -582,7 +631,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                         aria-hidden="true"
                       />
                     ))}
-                    {showSearches && (
+                    {showSearches && hasSearchActivity && (
                       <svg
                         className="dashboard-search-lines"
                         viewBox="0 0 1000 100"
@@ -640,9 +689,9 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
                         })}
                       </div>
                     )}
-                    {showSearches && (
+                    {showSearches && hasSearchActivity && (
                       <div className="dashboard-search-points">
-                        {searchActivity.map((item, index) => (
+                        {chartSearchActivity.map((item, index) => (
                           <div className="dashboard-search-point-column" key={item.dateKey}>
                             <button
                               className="dashboard-search-dot"

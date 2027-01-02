@@ -7454,19 +7454,11 @@ body,
 
   .dashboard-nav {
     grid-area: nav;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     max-width: 100%;
-    padding-bottom: 2px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .dashboard-nav::-webkit-scrollbar {
-    display: none;
+    padding-bottom: 0;
+    overflow: visible;
   }
 
   .dashboard-nav-group {
@@ -7475,14 +7467,23 @@ body,
 
   .dashboard-nav-link {
     flex: none;
-    justify-content: center;
-    min-height: 40px;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 8px 10px 8px 36px;
     white-space: nowrap;
   }
 
   .dashboard-content {
     width: 100%;
     padding-inline: clamp(12px, 4vw, 22px);
+  }
+
+  .user-action-toast {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
+    width: auto;
+    max-width: none;
   }
 
   .dashboard-stats {
@@ -7548,6 +7549,32 @@ body,
 
   .records-table-container {
     max-width: 100%;
+    touch-action: pan-x;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .chat-composer {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .main,
+  .inner-page-frame,
+  .subpage,
+  .dashboard-layout,
+  .dashboard-page-workspace,
+  .dashboard-subpage-main,
+  .upload-panel,
+  .chat-panel,
+  .members-page,
+  .uploaded-resumes-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .description-search-empty {
@@ -7580,7 +7607,7 @@ body,
 
   .dashboard-nav-link {
     gap: 7px;
-    padding-inline: 8px;
+    padding: 8px 9px 8px 34px;
     font-size: 0.72rem;
   }
 

@@ -1,10 +1,13 @@
 import { getAuthenticatedHeaders, throwIfUnauthorized } from './authApi'
-import { recordSearchInput } from './searchAnalytics'
 
 const API_BASE_URL = import.meta.env.DEV
   ? ''
   : (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000')
 let uploadedResumesRequest = null
+const SEARCH_COUNT_ENDPOINTS = {
+  resume: '/user/search_resume_count',
+  jobDescription: '/user/jd_search_count',
+}
 
 async function apiFetch(url, options = {}) {
   const response = await fetch(url, {
@@ -13,6 +16,29 @@ async function apiFetch(url, options = {}) {
   })
   await throwIfUnauthorized(response)
   return response
+}
+
+async function saveSearchCount(searchType) {
+  const endpoint = SEARCH_COUNT_ENDPOINTS[searchType]
+  if (!endpoint) throw new Error(`Unknown search type: ${searchType}`)
+
+  const path = import.meta.env.DEV ? `/api${endpoint}` : endpoint
+  const response = await apiFetch(`${API_BASE_URL}${path}`, { method: 'POST' })
+  if (!response.ok) {
+    const body = (await response.text()).trim()
+    let detail = body
+    try {
+      const payload = JSON.parse(body)
+      detail = payload?.detail ?? payload?.message ?? payload?.error ?? detail
+    } catch {
+      // The response body may be plain text.
+    }
+    throw new Error(
+      typeof detail === 'string' && detail
+        ? `The search completed, but its count could not be saved: ${detail}`
+        : `The search completed, but its count could not be saved (${response.status}).`,
+    )
+  }
 }
 
 function getPayloadValue(payload, payloadKeys, metadataKeys = []) {
@@ -279,6 +305,36 @@ export async function getResumeDateCounts() {
   return records
 }
 
+export async function getSearchDateCounts() {
+  const path = import.meta.env.DEV
+    ? '/api/user/analytics/searches'
+    : '/user/analytics/searches'
+  const response = await apiFetch(`${API_BASE_URL}${path}`, { method: 'GET' })
+  if (!response.ok) {
+    throw new Error(`Could not load search analytics (${response.status}).`)
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The search analytics service returned an invalid response.')
+  }
+
+  const records = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === 'object'
+      ? payload.searches ?? payload.search_statistics ?? payload.data ?? payload.results
+      : null
+  if (!Array.isArray(records) || records.some((record) =>
+    !record || typeof record !== 'object' || Array.isArray(record),
+  )) {
+    throw new Error('The search analytics service returned an invalid list of dates.')
+  }
+
+  return records
+}
+
 async function saveResumeDownload(response, fallbackFilename) {
   if (!response.ok) {
     const body = await response.text()
@@ -388,7 +444,6 @@ export async function deleteResume(candidateId) {
 }
 
 export async function sendChatMessage(message, onText, options = {}) {
-  recordSearchInput('resume')
   const params = new URLSearchParams({ message })
   const chatApiPath = import.meta.env.DEV ? '/api/chat' : '/chat'
   const path = `${chatApiPath}?${params.toString()}`
@@ -420,11 +475,11 @@ export async function sendChatMessage(message, onText, options = {}) {
     metadataKeys: ['route', 'resumes', 'follow_up_questions'],
     parsePlainJson: true,
   })
+  await saveSearchCount('resume')
   return { response, text }
 }
 
 export async function searchResumesByDescription(description, options = {}) {
-  recordSearchInput('jobDescription')
   const path = import.meta.env.DEV ? '/api/description' : '/description'
   const response = await apiFetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
@@ -465,5 +520,6 @@ export async function searchResumesByDescription(description, options = {}) {
     throw new Error('The job description search returned an invalid list of matches.')
   }
 
+  await saveSearchCount('jobDescription')
   return matches
 }

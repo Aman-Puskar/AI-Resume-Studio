@@ -1,5 +1,5 @@
 from sql_operations.connections import Base
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, func
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, func, Date
 from sqlalchemy.orm import relationship
 
 
@@ -41,3 +41,13 @@ class ResumeSelectionModel(Base):
 
     # Link back to user
     user = relationship("UserModel", back_populates="resume_selections")
+
+
+
+class UserSearchAnalytics(Base):
+    __tablename__ = "user_search_analytics"
+
+    user_id = Column(Integer, primary_key=True)
+    date = Column(Date, primary_key=True)
+    resume_search = Column(Integer, default=0)
+    jd_search = Column(Integer, default=0)

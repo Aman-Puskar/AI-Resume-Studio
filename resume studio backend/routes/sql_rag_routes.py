@@ -200,3 +200,16 @@ def get_selected_resumes(db: Session=Depends(get_db), user: UserAuthentication =
 @user_routes.delete('/delete_selected_resume/{source_hash}')
 def delete_selected_resume(source_hash: str, db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
     return controllers.delete_selected_resume(source_hash=source_hash, db=db, user=user)
+
+
+@user_routes.post('/search_resume_count')
+def search_resume_count(db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
+    return controllers.increment_user_search(db=db, user=user, search_type="resume")
+
+@user_routes.post('/jd_search_count')
+def search_resume_count(db: Session=Depends(get_db), user: UserAuthentication = Depends(is_authenticated)):
+    return controllers.increment_user_search(db=db, user=user, search_type="jd_search")
+
+@user_routes.get("/analytics/searches")
+def my_search_analytics(db=Depends(get_db), user=Depends(is_authenticated)):
+    return controllers.get_user_search_analytics(user["_id"], db)

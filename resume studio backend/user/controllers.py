@@ -591,3 +591,43 @@ def delete_selected_resume(source_hash: str, db: Session, user):
         "message": "Resume removed from Interview Kit",
         "source_hash": source_hash
     }
+
+
+from datetime import date
+from sqlalchemy import text
+
+def increment_user_search(db: Session, user: dict, search_type: str):
+    today = date.today()
+
+    column = "resume_search" if search_type == "resume" else "jd_search"
+    db.execute(text(f"""
+        INSERT INTO user_search_analytics (date, user_id, resume_search, jd_search)
+        VALUES (:today, :uid, :r, :j)
+        ON DUPLICATE KEY UPDATE
+            {column} = {column} + 1
+    """), {
+        "today": today,
+        "uid": user['_id'],
+        "r": 1 if search_type == "resume" else 0,
+        "j": 1 if search_type == "jd" else 0
+    })
+    db.commit()
+
+
+from sql_operations.user_models import UserSearchAnalytics
+
+def get_user_search_analytics(user_id: int, db):
+    rows = (
+        db.query(UserSearchAnalytics)
+        .filter(UserSearchAnalytics.user_id == user_id)
+        .order_by(UserSearchAnalytics.date.asc())
+        .all()
+    )
+    return [
+        {
+            "date": str(r.date),
+            "resume_search": r.resume_search,
+            "jd_search": r.jd_search
+        }
+        for r in rows
+    ]
