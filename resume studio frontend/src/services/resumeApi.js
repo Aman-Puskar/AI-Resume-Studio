@@ -252,6 +252,63 @@ export async function getSavedResumeSelections() {
   return payload
 }
 
+export async function getCandidateProfileSummary(sourceHash, options = {}) {
+  const normalizedSourceHash = typeof sourceHash === 'string' ? sourceHash.trim() : ''
+  if (!normalizedSourceHash) {
+    throw new Error('A source hash is required to load the candidate profile summary.')
+  }
+
+  const path = `/user/candidate/profile-summary/${encodeURIComponent(normalizedSourceHash)}`
+  const requestPath = import.meta.env.DEV ? `/api${path}` : path
+  const response = await apiFetch(`${API_BASE_URL}${requestPath}`, { signal: options.signal })
+  if (!response.ok) {
+    const responseText = (await response.text()).trim()
+    let message = responseText || `Could not load the candidate profile summary (${response.status}).`
+    try {
+      const payload = JSON.parse(responseText)
+      const detail = payload && typeof payload === 'object'
+        ? payload.detail ?? payload.message ?? payload.error
+        : payload
+      if (typeof detail === 'string' && detail.trim()) message = detail.trim()
+    } catch {
+      // The response body may be plain text.
+    }
+    throw new Error(message)
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The candidate profile summary service returned an invalid response.')
+  }
+  if (
+    !payload
+    || typeof payload !== 'object'
+    || typeof payload.profile_summary !== 'string'
+    || !Array.isArray(payload.skills)
+    || payload.skills.some((skill) => typeof skill !== 'string')
+    || !Array.isArray(payload.experience)
+    || payload.experience.some((experience) =>
+      !experience
+      || typeof experience !== 'object'
+      || Array.isArray(experience)
+      || ['company', 'job_title', 'start_date', 'end_date'].some((field) =>
+        !(field in experience)
+        || (experience[field] !== null && typeof experience[field] !== 'string'),
+      ),
+    )
+  ) {
+    throw new Error('The candidate profile summary service returned an invalid response.')
+  }
+
+  return {
+    profileSummary: payload.profile_summary,
+    skills: payload.skills.map((skill) => skill.trim()).filter(Boolean),
+    experience: payload.experience,
+  }
+}
+
 export async function deleteSavedResumeSelection(sourceHash) {
   const normalizedSourceHash = typeof sourceHash === 'string' ? sourceHash.trim() : ''
   if (!normalizedSourceHash) {

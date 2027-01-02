@@ -213,3 +213,7 @@ def search_resume_count(db: Session=Depends(get_db), user: UserAuthentication = 
 @user_routes.get("/analytics/searches")
 def my_search_analytics(db=Depends(get_db), user=Depends(is_authenticated)):
     return controllers.get_user_search_analytics(user["_id"], db)
+
+@user_routes.get("/candidate/profile-summary/{source_hash}")
+def get_candidate_profile_summary(source_hash: str, db=Depends(get_db), user=Depends(is_authenticated)):
+    return controllers.get_candidate_profile_summary(source_hash=source_hash, db=db)

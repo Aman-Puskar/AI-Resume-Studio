@@ -1,5 +1,5 @@
 from user.schemas import UserSchema, LoginUserSchema, UserUpdateSchema, ResumeSelectSchema, UserAuthentication
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from fastapi import HTTPException, Request, Response
 from pwdlib import PasswordHash
 from fastapi import status 
@@ -631,3 +631,30 @@ def get_user_search_analytics(user_id: int, db):
         }
         for r in rows
     ]
+
+
+def get_candidate_profile_summary(source_hash: str, db = Session):
+     try:
+          candidate = db.query(Candidate).options(
+               joinedload(Candidate.skills),
+               joinedload(Candidate.experience),
+               joinedload(Candidate.education)
+          ).filter(Candidate.source_hash == source_hash).first()
+          profile_summary = candidate.summary
+          skills = [s.skill for s in candidate.skills]
+          experience = [
+                    {
+                        "company": e.company,
+                        "job_title": e.job_title,
+                        "start_date": e.start_date,
+                        "end_date": e.end_date
+                    }
+                    for e in candidate.experience
+                        ]
+          return {
+               "profile_summary":profile_summary,
+               "skills": skills,
+               "experience": experience
+          }
+     except Exception as e:
+          raise HTTPException(status_code= 500, detail="unable to find the candidate")

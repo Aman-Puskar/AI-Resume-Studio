@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AuthProvider } from './components/AuthContext'
 import ChatPage from './components/ChatPage'
 import DashboardPage from './components/DashboardPage'
@@ -14,6 +14,7 @@ import { useAuth } from './components/useAuth'
 import { getResumeSelectionKey } from './resumeSelection'
 import {
   deleteSavedResumeSelection,
+  getCandidateProfileSummary,
   getSavedResumeSelections,
   getUploadedResumes,
   saveResumeSelection,
@@ -97,13 +98,58 @@ function AppContent() {
   const [page, setPage] = useState(getInitialPage)
   const [theme, setTheme] = useState(getInitialTheme)
   const [selectedResumes, setSelectedResumes] = useState([])
+  const [profileSummaryCache, setProfileSummaryCache] = useState({})
+  const [profileSummaryCacheEpochValue, setProfileSummaryCacheEpochValue] = useState(0)
   const [selectionFeedback, setSelectionFeedback] = useState(null)
   const [savedResumesLoading, setSavedResumesLoading] = useState(false)
   const [savedResumesError, setSavedResumesError] = useState('')
   const pendingSelectionKeys = useRef(new Set())
   const pendingRemovalKeys = useRef(new Set())
+  const profileSummaryCacheRef = useRef({})
+  const profileSummaryRequestsRef = useRef(new Map())
+  const profileSummaryCacheEpoch = useRef(0)
   const { user, status, message, setMessage, login, logout } = useAuth()
   const hasLoadedSavedResumes = useRef(false)
+
+  const loadCandidateProfileSummary = useCallback((sourceHash, epoch) => {
+    if (epoch !== profileSummaryCacheEpoch.current) {
+      return Promise.reject(new Error('The session changed before the profile summary could load.'))
+    }
+    if (Object.prototype.hasOwnProperty.call(profileSummaryCacheRef.current, sourceHash)) {
+      return Promise.resolve(profileSummaryCacheRef.current[sourceHash])
+    }
+
+    const pendingRequest = profileSummaryRequestsRef.current.get(sourceHash)
+    if (pendingRequest) return pendingRequest.promise
+
+    const controller = new AbortController()
+    let request
+    request = getCandidateProfileSummary(sourceHash, { signal: controller.signal })
+      .then((summary) => {
+        if (epoch === profileSummaryCacheEpoch.current) {
+          const nextCache = { ...profileSummaryCacheRef.current, [sourceHash]: summary }
+          profileSummaryCacheRef.current = nextCache
+          setProfileSummaryCache(nextCache)
+        }
+        return summary
+      })
+      .finally(() => {
+        if (profileSummaryRequestsRef.current.get(sourceHash)?.promise === request) {
+          profileSummaryRequestsRef.current.delete(sourceHash)
+        }
+      })
+    profileSummaryRequestsRef.current.set(sourceHash, { promise: request, controller })
+    return request
+  }, [])
+
+  function clearProfileSummaryCache() {
+    profileSummaryCacheEpoch.current += 1
+    setProfileSummaryCacheEpochValue(profileSummaryCacheEpoch.current)
+    profileSummaryRequestsRef.current.forEach(({ controller }) => controller.abort())
+    profileSummaryRequestsRef.current.clear()
+    profileSummaryCacheRef.current = {}
+    setProfileSummaryCache({})
+  }
 
   useEffect(() => {
     if (!selectionFeedback) return undefined
@@ -290,6 +336,7 @@ function AppContent() {
 
   function handleLogin(...credentials) {
     setSelectedResumes([])
+    clearProfileSummaryCache()
     setSelectionFeedback(null)
     setSavedResumesError('')
     hasLoadedSavedResumes.current = false
@@ -300,6 +347,7 @@ function AppContent() {
 
   function handleLogout() {
     setSelectedResumes([])
+    clearProfileSummaryCache()
     setSelectionFeedback(null)
     setSavedResumesError('')
     setSavedResumesLoading(false)
@@ -335,6 +383,9 @@ function AppContent() {
         user={user}
         page={page}
         theme={theme}
+        selectedResumes={selectedResumes}
+        selectedResumesLoading={savedResumesLoading}
+        selectedResumesError={savedResumesError}
         onToggleTheme={() => setTheme((currentTheme) => currentTheme === 'dark' ? 'light' : 'dark')}
         onNavigate={navigate}
         onLogout={handleLogout}
@@ -382,6 +433,9 @@ function AppContent() {
               {page === 'interview-kit' && (
                 <InterviewKitPage
                   selectedResumes={selectedResumes}
+                  profileSummaryCache={profileSummaryCache}
+                  profileSummaryCacheEpoch={profileSummaryCacheEpochValue}
+                  loadCandidateProfileSummary={loadCandidateProfileSummary}
                   isLoading={savedResumesLoading}
                   loadError={savedResumesError}
                   onDeselectResume={handleDeselectResume}

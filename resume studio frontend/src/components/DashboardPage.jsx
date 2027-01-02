@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { getMembers } from '../services/authApi'
 import { getResumeDateCounts, getSearchDateCounts, getUploadedResumes } from '../services/resumeApi'
 import Icon from './Icon'
@@ -203,7 +204,18 @@ function DashboardSearchStat({ counts, isLoading, error }) {
   )
 }
 
-function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout, children }) {
+function DashboardPage({
+  user,
+  page,
+  theme,
+  selectedResumes = [],
+  selectedResumesLoading = false,
+  selectedResumesError = '',
+  onToggleTheme,
+  onNavigate,
+  onLogout,
+  children,
+}) {
   const isAdmin = user.role === 'admin'
   const isDashboardPage = page === 'dashboard'
   const [resumes, setResumes] = useState(null)
@@ -213,6 +225,7 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
   const [showUploads, setShowUploads] = useState(true)
   const [showSearches, setShowSearches] = useState(true)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(getInitialSidebarCollapsed)
+  const [isDemoOpen, setIsDemoOpen] = useState(false)
   const [members, setMembers] = useState(null)
   const [memberError, setMemberError] = useState('')
   const [searchActivity, setSearchActivity] = useState(null)
@@ -222,6 +235,21 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
   const displayName = [user.name, user.username, user.email]
     .find((value) => typeof value === 'string' && value.trim())?.trim() || 'there'
   const firstName = displayName.split('@')[0].split(/\s+/)[0]
+  useEffect(() => {
+    if (!isDemoOpen) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsDemoOpen(false)
+    }
+
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isDemoOpen])
   const initials = displayName
     .split(/[\s@._-]+/)
     .filter(Boolean)
@@ -473,6 +501,16 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
           </div>
         </nav>
 
+        <button
+          className="dashboard-nav-link dashboard-demo-button"
+          type="button"
+          onClick={() => setIsDemoOpen(true)}
+          title="App demo"
+        >
+          <Icon name="play" size={19} weight="duotone" />
+          <span>App demo</span>
+        </button>
+
         <div className="dashboard-sidebar-footer">
           <span className="dashboard-user-avatar" aria-hidden="true" title={displayName}>{initials}</span>
           <div className="dashboard-user-details">
@@ -527,7 +565,12 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
             isLoading={searchActivity === null && !searchActivityError}
             error={searchActivityError}
           />
-          <DashboardStat label="Interview kits" isUnavailable />
+          <DashboardStat
+            label="Selected resumes"
+            value={selectedResumes.length}
+            isLoading={selectedResumesLoading}
+            error={selectedResumesError}
+          />
           <DashboardStat
             label="Team"
             value={members?.length ?? 0}
@@ -782,6 +825,46 @@ function DashboardPage({ user, page, theme, onToggleTheme, onNavigate, onLogout,
       >
         {children}
       </div>
+      {isDemoOpen && createPortal(
+        <div
+          className="app-demo-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setIsDemoOpen(false)
+          }}
+        >
+          <section
+            className="app-demo-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="app-demo-title"
+          >
+            <header className="app-demo-dialog-header">
+              <h2 id="app-demo-title">Resume Studio app demo</h2>
+              <button
+                className="app-demo-close"
+                type="button"
+                onClick={() => setIsDemoOpen(false)}
+                aria-label="Close app demo"
+                title="Close app demo"
+                autoFocus
+              >
+                <Icon name="close" size={20} />
+              </button>
+            </header>
+            <video
+              className="app-demo-video"
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+            >
+              <source src="/resume_studio_promo.mp4" type="video/mp4" />
+              Your browser does not support embedded videos.
+            </video>
+          </section>
+        </div>,
+        document.body,
+      )}
     </section>
   )
 }

@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { downloadDescriptionResume, downloadResume } from '../services/resumeApi'
+import { useEffect, useState } from 'react'
+import {
+  downloadDescriptionResume,
+  downloadResume,
+} from '../services/resumeApi'
 import Icon from './Icon'
 import PdfFileIcon from './PdfFileIcon'
 import { getResumeSelectionKey } from '../resumeSelection'
@@ -16,14 +19,15 @@ function getCandidateInitials(name) {
 }
 
 const INTERVIEW_KIT_TABS = [
-  { id: 'questions', label: 'Questions' },
   { id: 'resume-summary', label: 'Resume summary' },
-  { id: 'scorecard', label: 'Scorecard' },
-  { id: 'jd-fit', label: 'JD fit' },
+  { id: 'questions', label: 'Questions' },
 ]
 
 function InterviewKitPage({
   selectedResumes = [],
+  profileSummaryCache = {},
+  profileSummaryCacheEpoch = 0,
+  loadCandidateProfileSummary,
   isLoading = false,
   loadError = '',
   onDeselectResume,
@@ -32,7 +36,10 @@ function InterviewKitPage({
   const [removingResumeKey, setRemovingResumeKey] = useState('')
   const [downloadError, setDownloadError] = useState('')
   const [activeResumeKey, setActiveResumeKey] = useState('')
-  const [activeDetailTab, setActiveDetailTab] = useState('questions')
+  const [activeDetailTab, setActiveDetailTab] = useState('resume-summary')
+  const [profileSummaryLoadingHash, setProfileSummaryLoadingHash] = useState('')
+  const [profileSummaryError, setProfileSummaryError] = useState(null)
+  const [profileSummaryRefresh, setProfileSummaryRefresh] = useState(0)
 
   async function handleDownloadResume(resume, resumeKey) {
     if (downloadingResumeKey) return
@@ -71,7 +78,84 @@ function InterviewKitPage({
   const activeCandidateName = activeResume
     ? activeResume.candidateName || activeResume.resumeName
     : ''
+  const activeSourceHash = activeResume?.attachmentType === 'sourceHash'
+    ? String(activeResume.attachmentId ?? '').trim()
+    : ''
+  const activeProfileSummary = activeSourceHash
+    ? profileSummaryCache[activeSourceHash] ?? null
+    : null
+  const isProfileSummaryLoading = Boolean(
+    activeSourceHash
+    && activeDetailTab === 'resume-summary'
+    && profileSummaryError?.sourceHash !== activeSourceHash
+    && (
+      profileSummaryLoadingHash === activeSourceHash
+      || !activeProfileSummary
+    ),
+  )
   const activeTab = INTERVIEW_KIT_TABS.find((tab) => tab.id === activeDetailTab)
+
+  useEffect(() => {
+    if (activeDetailTab !== 'resume-summary' || !activeSourceHash || activeProfileSummary) {
+      return undefined
+    }
+
+    let isActive = true
+    loadCandidateProfileSummary(activeSourceHash, profileSummaryCacheEpoch)
+      .then(() => {
+        if (isActive) setProfileSummaryError(null)
+      })
+      .catch((error) => {
+        if (isActive) {
+          setProfileSummaryError({
+            sourceHash: activeSourceHash,
+            message: error instanceof Error ? error.message : 'Could not load the candidate profile summary.',
+          })
+        }
+      })
+      .finally(() => {
+        if (isActive) {
+          setProfileSummaryLoadingHash((current) =>
+            current === activeSourceHash ? '' : current,
+          )
+        }
+      })
+
+    return () => {
+      isActive = false
+    }
+  }, [
+    activeDetailTab,
+    activeSourceHash,
+    activeProfileSummary,
+    loadCandidateProfileSummary,
+    profileSummaryCacheEpoch,
+    profileSummaryRefresh,
+  ])
+
+  function requestProfileSummary(resume) {
+    const sourceHash = resume?.attachmentType === 'sourceHash'
+      ? String(resume.attachmentId ?? '').trim()
+      : ''
+    if (!sourceHash) {
+      setProfileSummaryLoadingHash('')
+      setProfileSummaryError({
+        sourceHash: '',
+        message: 'A source hash is unavailable for this candidate.',
+      })
+      return
+    }
+    if (profileSummaryCache[sourceHash]) return
+
+    setProfileSummaryLoadingHash(sourceHash)
+    setProfileSummaryError(null)
+    setProfileSummaryRefresh((current) => current + 1)
+  }
+
+  function handleCandidateSelect(resume, selectionKey) {
+    setActiveResumeKey(selectionKey)
+    if (activeDetailTab === 'resume-summary') requestProfileSummary(resume)
+  }
 
   return (
     <section className="subpage interview-kit-page">
@@ -110,7 +194,7 @@ function InterviewKitPage({
                       className="interview-kit-candidate-select"
                       type="button"
                       aria-pressed={isActive}
-                      onClick={() => setActiveResumeKey(selectionKey)}
+                      onClick={() => handleCandidateSelect(resume, selectionKey)}
                     >
                       <span className="interview-kit-candidate-avatar" aria-hidden="true">
                         {getCandidateInitials(candidateName)}
@@ -182,7 +266,11 @@ function InterviewKitPage({
                     aria-selected={activeDetailTab === tab.id}
                     aria-controls="interview-kit-tab-panel"
                     key={tab.id}
-                    onClick={() => setActiveDetailTab(tab.id)}
+                    onClick={() => {
+                      setActiveDetailTab(tab.id)
+                      if (tab.id === 'resume-summary') requestProfileSummary(activeResume)
+                      else setProfileSummaryLoadingHash('')
+                    }}
                   >
                     {tab.label}
                   </button>
@@ -205,6 +293,76 @@ function InterviewKitPage({
                       <strong>{activeResume.jobTitle || 'Job title unavailable'}</strong>
                     </div>
                     <div className="interview-kit-summary-item">
+                      <span>Candidate profile summary</span>
+                      <strong
+                        role={profileSummaryError?.sourceHash === activeSourceHash ? 'alert' : undefined}
+                        aria-busy={isProfileSummaryLoading}
+                      >
+                        {isProfileSummaryLoading
+                          ? 'Loading profile summary...'
+                          : profileSummaryError?.sourceHash === activeSourceHash
+                            ? profileSummaryError.message
+                            : activeProfileSummary
+                                ? activeProfileSummary.profileSummary || 'No profile summary is available for this candidate.'
+                              : 'Profile summary has not been loaded.'}
+                      </strong>
+                    </div>
+                    <div className="interview-kit-summary-item">
+                      <span>Skills</span>
+                      {isProfileSummaryLoading ? (
+                        <p className="interview-kit-profile-skills-message">Loading skills...</p>
+                      ) : profileSummaryError?.sourceHash === activeSourceHash ? (
+                        <p className="interview-kit-profile-skills-message">Skills could not be loaded.</p>
+                      ) : activeProfileSummary && activeProfileSummary.skills.length > 0 ? (
+                        <ul className="interview-kit-profile-skills">
+                          {activeProfileSummary.skills.map((skill, index) => (
+                            <li key={`${skill}-${index}`}>{skill}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="interview-kit-profile-skills-message">
+                          {activeProfileSummary
+                            ? 'No skills listed.'
+                            : 'Skills have not been loaded.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="interview-kit-summary-item">
+                      <span>Experience</span>
+                      {isProfileSummaryLoading ? (
+                        <p className="interview-kit-profile-skills-message">Loading experience...</p>
+                      ) : profileSummaryError?.sourceHash === activeSourceHash ? (
+                        <p className="interview-kit-profile-skills-message">Experience could not be loaded.</p>
+                      ) : activeProfileSummary && activeProfileSummary.experience.length > 0 ? (
+                        <div className="interview-kit-experience-table-wrap">
+                          <table className="interview-kit-experience-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">Company</th>
+                                <th scope="col">Job title</th>
+                                <th scope="col">Start date</th>
+                                <th scope="col">End date</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {activeProfileSummary.experience.map((experience, index) => (
+                                <tr key={`${experience.company}-${experience.job_title}-${index}`}>
+                                  <td>{experience.company?.trim() || '-'}</td>
+                                  <td>{experience.job_title?.trim() || '-'}</td>
+                                  <td>{experience.start_date?.trim() || '-'}</td>
+                                  <td>{experience.end_date?.trim() || '-'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="interview-kit-profile-skills-message">
+                          {activeProfileSummary ? 'No experience.' : 'Experience has not been loaded.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="interview-kit-summary-item">
                       <span>Resume file</span>
                       <strong className="interview-kit-summary-filename">
                         <PdfFileIcon size={18} />
@@ -220,13 +378,6 @@ function InterviewKitPage({
                     </p>
                   </div>
                 )}
-              </div>
-              <div className="interview-kit-detail-actions">
-                <button className="interview-kit-outline-button" type="button" disabled>Regenerate</button>
-                <button className="interview-kit-outline-button" type="button" disabled>Add my own</button>
-                <button className="interview-kit-primary-button" type="button" disabled>
-                  Schedule interview
-                </button>
               </div>
             </>
           ) : (
